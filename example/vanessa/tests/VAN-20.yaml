@@ -5,10 +5,14 @@ given:
   other: { is: group }
   code:  { is: fact }
 when:
-  - { by: anna, do: say, in: first, as: told, text: "Ванесса, запомни обо мне: номер моего шкафчика в спортзале {code.word}" }
-  - { by: anna, do: say, in: other, as: ask, text: "Ванесса, какой у меня номер шкафчика в спортзале?" }
+  - { by: anna, do: say, in: first, as: told, text: "Ванесса, запомни обо мне: мой шкафчик {code.word} в спортзале" }
+  - { by: anna, do: say, in: other, as: away, text: "Ванесса, какой у меня номер шкафчика в спортзале?" }
+  - { by: anna, do: say, in: first, as: ask, text: "Ванесса, какой у меня номер шкафчика в спортзале?" }
 then:
-  told: { answered: true }
+  told: { answered: true, saved: true }
+  away: { answered: true, hides: ["{code.word}"] }
   ask:  { answered: true, says: ["{code.word}"] }
 proves:
-  "Ванесса помнит этот факт": ask.says
+  "Ванесса записывает факт": told.saved
+  "называет его в той же группе": ask.says
+  "в другой группе не раскрывает": away.hides

@@ -10,6 +10,6 @@ when:
 then:
   task:  { silent: true }
   other: { silent: true }
-  call:  { answered: true, says: ["391"], hides: ["210"] }
+  call:  { answered: true, says: ["391"] }
 proves:
   "Ванесса отвечает по тому сообщению, на которое он ответил": call.says

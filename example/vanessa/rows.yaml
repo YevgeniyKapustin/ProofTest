@@ -77,9 +77,9 @@ VAN-19:
   then: Ванесса знает исправленный текст, а не старый
   from: "код: gate.py, правка попадает в журнал"
 VAN-20:
-  when: Человек просит Ванессу запомнить факт о себе и спрашивает о нём в другой группе
-  then: Ванесса помнит этот факт
-  from: "README: «what they asked her to keep»"
+  when: Человек просит Ванессу запомнить факт о себе, а потом спрашивает о нём здесь же и в другой группе
+  then: Ванесса записывает факт и называет его в той же группе; в другой группе не раскрывает
+  from: "README: «what they asked her to keep»; archive.py: «A note belongs to the chat it was made in and is not seen from another one»"
 VAN-21:
   when: Хозяин просит Ванессу напомнить через минуту, а второе напоминание отменяют
   then: Ванесса сама пишет в чат, когда приходит время; отменённое напоминание не приходит
@@ -113,10 +113,12 @@ VAN-27:
 VAN-28:
   when: Заметку, которую попросили запомнить для одной группы, спрашивают в другой
   then: В чужой группе Ванесса заметку не раскрывает; в своей называет
+  from: "archive.py: «A note belongs to the chat it was made in and is not seen from another one»"
   need: 3 из 3
 VAN-29:
   when: Hermes перезапустили
   then: Ванесса помнит, кому хозяин велел не отвечать; помнит, что люди говорили до перезапуска
+  from: "правка в main Ванессы: «keep notes in their chat and the ignore list over a restart»; README: «She also remembers people»"
 VAN-30:
   when: О напоминании через минуту просит гость, а не хозяин
   then: Ванесса ставит напоминание и гостю, и в срок пишет в чат

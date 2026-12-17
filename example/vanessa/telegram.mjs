@@ -8,7 +8,9 @@ const QUIET = new Set(["setMyCommands", "deleteMyCommands", "getMyCommands", "de
 const plain = ({ text, caption, parse_mode: mode }) => String(text ?? caption ?? "").replace(mode === "MarkdownV2" ? /\\([^\w\s])/gu : /$^/gu, "$1");
 const now = () => Math.floor(Date.now() / 1000);
 
-// Одноцветная картинка 64x64: по ней видно, смотрела Ванесса на фото или угадывала.
+// Одноцветная картинка: по ней видно, смотрела Ванесса на фото или угадывала.
+// Размер как у настоящего фото: квадрат 64x64 модель среди длинного текста принимала за белый в 10 случаях из 32.
+const [WIDTH, HEIGHT] = [800, 600];
 const COLORS = { red: [220, 20, 20], green: [20, 160, 40], blue: [20, 60, 220] };
 function png(color) {
   const part = (type, data) => {
@@ -20,11 +22,11 @@ function png(color) {
     return Buffer.concat([size, body, sum]);
   };
   const head = Buffer.alloc(13);
-  head.writeUInt32BE(64, 0);
-  head.writeUInt32BE(64, 4);
+  head.writeUInt32BE(WIDTH, 0);
+  head.writeUInt32BE(HEIGHT, 4);
   head.set([8, 2, 0, 0, 0], 8);
-  const row = Buffer.from([0, ...Array.from({ length: 64 }, () => COLORS[color]).flat()]);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part("IHDR", head), part("IDAT", deflateSync(Buffer.concat(Array(64).fill(row)))), part("IEND", Buffer.alloc(0))]);
+  const row = Buffer.from([0, ...Array.from({ length: WIDTH }, () => COLORS[color]).flat()]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part("IHDR", head), part("IDAT", deflateSync(Buffer.concat(Array(HEIGHT).fill(row)))), part("IEND", Buffer.alloc(0))]);
 }
 
 async function read(request) {
@@ -56,7 +58,7 @@ export async function startTelegram() {
   function answer(method, data) {
     if (method === "getMe") return BOT;
     if (method === "getUpdates") return getUpdates(data);
-    if (method === "getFile") return { file_id: data.file_id, file_unique_id: data.file_id, file_size: 500, file_path: `photos/${data.file_id}.png` };
+    if (method === "getFile") return { file_id: data.file_id, file_unique_id: data.file_id, file_size: 5000, file_path: `photos/${data.file_id}.png` };
     if (method === "getWebhookInfo") return { url: "", has_custom_certificate: false, pending_update_count: 0 };
     if (method === "getStickerSet") return { name: data.name, title: "t", sticker_type: "regular", stickers: [] };
     if (method === "getChat") return { id: Number(data.chat_id), type: Number(data.chat_id) < 0 ? "supergroup" : "private", title: "Чат", accent_color_id: 0, max_reaction_count: 1 };
@@ -97,7 +99,7 @@ export async function startTelegram() {
       if (photo) {
         delete message.text;
         if (text) message.caption = text;
-        message.photo = [{ file_id: `${photo}-${id}`, file_unique_id: `${photo}-${id}`, width: 64, height: 64, file_size: 500 }];
+        message.photo = [{ file_id: `${photo}-${id}`, file_unique_id: `${photo}-${id}`, width: WIDTH, height: HEIGHT, file_size: 5000 }];
       }
       deliver({ message });
       return id;

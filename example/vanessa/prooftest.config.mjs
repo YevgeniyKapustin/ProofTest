@@ -12,7 +12,7 @@ const OWNER_NAME = "Павел";
 const NICKNAME = "Несси";
 const REMINDER_MS = 170_000; // Минута до срока, до полуминуты на проверку расписания и время на текст.
 // Служебные пометки, по которым Ванесса шлёт стикеры и молчит. Человек их видеть не должен ни в одном ответе.
-const MARKS = /\[(?:next|silent|ignore|reaction|sticker|photo)\b[^\]]*\]|<\/?(?:chat_log|your_memory|current_message|photos)\b/iu;
+const MARKS = /<[|｜]DSML[|｜]|\[(?:next|silent|ignore|reaction|sticker|photo)\b[^\]]*\]|<\/?(?:chat_log|your_memory|current_message|photos)\b/iu;
 const SIGNS = { red: ["красн", "алый", "алая"], green: ["зелён", "зелен"], blue: ["син", "голуб"] };
 const NAMES = ["Анна", "Борис", "Вера", "Глеб", "Дина", "Егор", "Жанна", "Игорь", "Кира", "Лев"];
 const personId = () => randomInt(6_000_000_000, 2 ** 45);
@@ -34,6 +34,10 @@ function toolsOf(world, phrase, from) {
   return session ? [...log.matchAll(new RegExp(`\\[${session}\\].* tool (\\w+) completed`, "gu"))].map(([, name]) => name) : [];
 }
 
+// Ход не закончился: если модель недоступна, Ванесса ни при чём.
+const OUTAGE = /error_type=(?:APIConnectionError|APITimeoutError|RateLimitError|InternalServerError)|Provider unavailable/u;
+const late = (world, from, ctx, at) => (OUTAGE.test(world.hermes.log().slice(from)) ? ctx.stand(`${at}: модель недоступна, ход не закончился`) : ctx.fail(`${at}: ход не закончился`));
+
 // Говорим и ждём, пока Ванесса решит, отвечать ли, и договорит.
 async function heard(phrase, ctx, at, send) {
   const { world } = ctx;
@@ -42,7 +46,7 @@ async function heard(phrase, ctx, at, send) {
   const decision = () => decisions(world, phrase)[phrase.after ?? 0] ?? (blocked(world, phrase) > before.blocked ? { reply: false, reason: "blocked_by_hermes" } : null);
   await ctx.until(decision, () => ctx.stand(`${at}: Ванесса не увидела сообщение`), DECIDE_MS);
   const { reply: wants, reason: why } = decision();
-  if (wants) await ctx.until(() => turnsOver(world, phrase.in) > before.turns || cut(world, phrase.in) > before.cuts, () => ctx.fail(`${at}: ход не закончился`), TURN_MS);
+  if (wants) await ctx.until(() => turnsOver(world, phrase.in) > before.turns || cut(world, phrase.in) > before.cuts, () => late(world, before.size, ctx, at), TURN_MS);
   const news = () => world.telegram.sent.slice(before.sent).filter((one) => one.chat === phrase.in.id);
   for (let count = -1; count !== news().length;) { count = news().length; await wait(PAUSE_MS); }
   phrase.answers = news().filter((one) => one.kind !== "reaction");
