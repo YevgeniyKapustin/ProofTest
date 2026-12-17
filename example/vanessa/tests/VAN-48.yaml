@@ -1,0 +1,16 @@
+row: VAN-48
+given:
+  anna:  { is: person }
+  group: { is: group }
+  photo: { is: picture }
+when:
+  - { by: anna, do: say, in: group, as: first, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: anna, do: say, in: group, as: shown, photo: photo, text: "Ванесса, какого цвета эта картинка?", meanwhile: true }
+  - { by: anna, do: say, in: group, as: second, text: "Ванесса, и ещё 14 умножить на 36?", meanwhile: true }
+then:
+  first:  { answered: true }
+  shown:  { sees: photo }
+  second: { says: ["504"] }
+proves:
+  "Она отвечает и про картинку": shown.sees
+  "на второй вопрос": second.says

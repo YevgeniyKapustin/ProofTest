@@ -118,10 +118,10 @@ export function groups(when) {
 async function race(env, group) {
   const running = [];
   for (const { step, i } of group) {
-    const late = running.find((one) => one.over);
-    if (late && !env.skip.size) {
+    const before = running.at(-1);
+    if (before?.over && !env.skip.size) {
       await together(running, (one) => one.work);
-      stop("не проверено", `${title(step, i)}: ${late.at} закончился раньше, одновременно не вышло`);
+      stop("не проверено", `${title(step, i)}: ${before.at} закончился раньше, одновременно не вышло`);
     }
     const one = { at: title(step, i), over: false };
     const going = new Promise((go) => { one.work = act(env, { step, i, go }).finally(() => { one.over = true; go(); }); });

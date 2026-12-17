@@ -1,0 +1,20 @@
+row: VAN-46
+given:
+  anna:   { is: person }
+  boris:  { is: person }
+  group:  { is: group }
+  broken: { is: fact }
+  vague:  { is: fact }
+when:
+  - { by: anna,  do: jam, word: broken, how: error }
+  - { by: boris, do: jam, word: vague, how: nonsense }
+  - { by: anna,  do: say, in: group, as: first, text: "Кирилл, заказ {broken.word} ты завтра во сколько заберёшь?" }
+  - { by: boris, do: say, in: group, as: second, text: "Кирилл, а {vague.word} тогда кто повезёт?" }
+  - { by: anna,  do: say, in: group, as: call, text: "Ванесса, сколько будет 17 умножить на 23?" }
+then:
+  first:  { silent: true }
+  second: { silent: true }
+  call:   { says: ["391"] }
+proves:
+  "На разговор людей Ванесса молчит": [first.silent, second.silent]
+  "тем, кто её зовёт, отвечает": call.says

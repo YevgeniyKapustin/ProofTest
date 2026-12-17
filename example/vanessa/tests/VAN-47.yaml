@@ -1,0 +1,15 @@
+row: VAN-47
+given:
+  anna:  { is: person }
+  group: { is: group }
+when:
+  - { by: anna, do: say, in: group, as: ask, text: "Ванесса, напиши слово в слово одну фразу: Собираемся завтра вечером возле старого моста" }
+  - { by: anna, do: say, in: group, as: echo, back: ask, text: "Собираемся завтра вечером возле старого моста" }
+  - { by: anna, do: say, in: group, as: call, text: "Ванесса, сколько будет 17 умножить на 23?" }
+then:
+  ask:  { answered: true }
+  echo: { silent: true }
+  call: { says: ["391"] }
+proves:
+  "Она не отвечает": echo.silent
+  "на новый вопрос отвечает": call.says

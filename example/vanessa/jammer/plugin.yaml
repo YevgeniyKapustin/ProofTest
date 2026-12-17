@@ -1,0 +1,5 @@
+manifest_version: 2
+name: jammer
+version: 0.1.0
+description: Портит по просьбе теста ответ модели, которая решает, отвечать ли Ванессе. Остальные вызовы не трогает.
+kind: standalone

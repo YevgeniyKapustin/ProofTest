@@ -1,4 +1,5 @@
 // Настоящий Hermes с плагином Ванессы в своём временном доме: чужие настройки, память и ключи он не видит.
+import { randomBytes } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,14 +14,20 @@ const config = ({ base, groups, agentGroups, model, ownerName, nickname }) => `m
 agent:
   reasoning_effort: low
   # Тест не должен выполнять команды на машине, где идёт.
-  disabled_toolsets: [terminal, file, code_execution, browser, computer_use, delegation, cronjob, kanban, project, coding, debugging, desktop_ui, connections, bot_room, image_gen, video_gen, video]
+  disabled_toolsets: [terminal, file, code_execution, browser, computer_use, cronjob, kanban, project, coding, debugging, desktop_ui, connections, bot_room, image_gen, video_gen, video]
+# Так настраивает установщик Hermes. Ванесса обязана сама сделать его тихим, с первого же запуска.
+display:
+  busy_input_mode: interrupt
+  busy_ack_enabled: true
 telegram:
   extra:
     base_url: ${base}/bot
     base_file_url: ${base}/file/bot
     group_allowed_chats: [${[...groups, ...agentGroups].map((id) => `"${id}"`).join(", ")}]
+# Иначе в первые минуты Hermes сам доставляет эти плагины и каждый раз перезагружает все остальные.
+_default_plugins_installed: [google, hermes-mobile-app-connector, qqbot, weixin]
 plugins:
-  enabled: [vanessa, warehouse]
+  enabled: [vanessa, warehouse, jammer]
   entries:
     vanessa:
       settings:
@@ -37,9 +44,10 @@ export async function startHermes({ base, owners, ownerName, nickname, groups, a
   const home = mkdtempSync(join(tmpdir(), "prooftest-vanessa-"));
   mkdirSync(join(home, "plugins"), { recursive: true });
   cpSync(plugin, join(home, "plugins", "vanessa"), { recursive: true, filter: (path) => !path.includes("__pycache__") });
-  cpSync(new URL("./warehouse", import.meta.url), join(home, "plugins", "warehouse"), { recursive: true });
+  for (const name of ["warehouse", "jammer"]) cpSync(new URL(`./${name}`, import.meta.url), join(home, "plugins", name), { recursive: true });
   writeFileSync(join(home, "config.yaml"), config({ base, groups, agentGroups, nickname, model: process.env.VANESSA_MODEL ?? "deepseek/deepseek-v4.1-flash", ownerName }));
-  writeFileSync(join(home, ".env"), `TELEGRAM_BOT_TOKEN=777000:TESTTESTTESTTESTTESTTESTTESTTEST\nTELEGRAM_ALLOWED_USERS=${owners.join(",")}\n`);
+  // Токен свой у каждого прогона: два Hermes с одним токеном не уживаются, новый завершает прежний.
+  writeFileSync(join(home, ".env"), `TELEGRAM_BOT_TOKEN=777000:${randomBytes(18).toString("hex").slice(0, 35)}\nTELEGRAM_ALLOWED_USERS=${owners.join(",")}\n`);
 
   const out = [];
   let child = null;

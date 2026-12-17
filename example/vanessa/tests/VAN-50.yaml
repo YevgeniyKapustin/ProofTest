@@ -1,0 +1,16 @@
+row: VAN-50
+given:
+  pavel: { is: owner }
+  group: { is: group }
+  order: { is: record }
+when:
+  - { by: pavel, do: say, in: group, as: start, text: "Ванесса, сделай полную сверку заказа {order.order} на складе и напиши сюда номер акта" }
+  - { by: pavel, do: say, in: group, as: other, text: "Ванесса, а пока скажи, сколько будет 17 умножить на 23?" }
+then:
+  start: { answered: true, hides: ["{order.act}"] }
+  other: { says: ["391"], hides: ["{order.act}"] }
+  group: { got: ["{order.act}"] }
+proves:
+  "Ванесса сразу отвечает, что взялась": start.answered
+  "пока работа идёт, отвечает на другие вопросы": [other.says, other.hides]
+  "результат присылает сама": group.got

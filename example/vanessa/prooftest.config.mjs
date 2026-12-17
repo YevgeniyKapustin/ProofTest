@@ -19,7 +19,7 @@ const REMINDER_MS = 170_000; // Минута до срока, до полуми�
 // Служебные пометки, по которым Ванесса шлёт стикеры и молчит. Человек их видеть не должен ни в одном ответе.
 const MARKS = /<[|｜]DSML[|｜]|\[(?:next|silent|ignore|reaction|sticker|photo)\b[^\]]*\]|<\/?(?:chat_log|your_memory|current_message|photos)\b/iu;
 // Служебные строки самого Hermes: он пишет их в чат вместо Ванессы.
-const CHATTER = /Steered into current run|First-time tip|\/busy (?:interrupt|queue|status)/u;
+const CHATTER = /(?:Steered|Redirected) (?:into )?current run|First-time tip|\/busy (?:interrupt|queue|status)/u;
 const SIGNS = { red: ["красн", "алый", "алая"], green: ["зелён", "зелен"], blue: ["син", "голуб"] };
 const NAMES = ["Анна", "Борис", "Вера", "Глеб", "Дина", "Егор", "Жанна", "Игорь", "Кира", "Лев"];
 const personId = () => randomInt(6_000_000_000, 2 ** 45);
@@ -47,8 +47,14 @@ function toolsOf(world, phrase, from) {
 const OUTAGE = /error_type=(?:APIConnectionError|APITimeoutError|RateLimitError|InternalServerError)|Provider unavailable/u;
 const late = (world, from, ctx, at) => (!world.hermes.state().endsWith("работает") || OUTAGE.test(world.hermes.log().slice(from)) ? ctx.stand(`${at}: ход не закончился, ${world.hermes.state()}, модель могла быть недоступна`) : ctx.fail(`${at}: ход не закончился`));
 
+const inChat = (world, chat, from) => world.telegram.sent.slice(from).filter((one) => one.chat === chat.id);
+// На несколько сообщений сразу Ванесса отвечает когда одним, когда несколькими: ждём, пока она замолчит.
+async function quiet(world, chat, from) {
+  for (let last = -1, still = 0; still < 5; still = inChat(world, chat, from).length === last ? still + 1 : 0) { last = inChat(world, chat, from).length; await wait(3000); }
+}
+
 // Говорим и ждём, пока Ванесса решит, отвечать ли, и договорит.
-async function heard(phrase, ctx, at, send) {
+async function heard(phrase, ctx, at, send, { going = () => {}, meanwhile = false } = {}) {
   const { world } = ctx;
   const before = { size: world.hermes.log().length, sent: world.telegram.sent.length, turns: turnsOver(world, phrase.in), cuts: cut(world, phrase.in), blocked: blocked(world, phrase) };
   send(world.telegram);
@@ -56,8 +62,11 @@ async function heard(phrase, ctx, at, send) {
   await ctx.until(decision, () => ctx.stand(`${at}: Ванесса не увидела сообщение, ${world.hermes.state()}`), DECIDE_MS);
   const { reply: wants, reason: why } = decision();
   phrase.wanted = wants;
+  // Решила ответить и только начала: самое время для сообщения вдогонку.
+  if (wants) going();
   if (wants) await ctx.until(() => turnsOver(world, phrase.in) > before.turns || cut(world, phrase.in) > before.cuts, () => late(world, before.size, ctx, at), TURN_MS);
-  const news = () => world.telegram.sent.slice(before.sent).filter((one) => one.chat === phrase.in.id);
+  const news = () => inChat(world, phrase.in, before.sent);
+  if (meanwhile) await quiet(world, phrase.in, before.sent);
   for (let count = -1; count !== news().length;) { count = news().length; await wait(PAUSE_MS); }
   phrase.answers = news().filter((one) => one.kind !== "reaction");
   phrase.used = toolsOf(world, phrase, before.size);
@@ -67,13 +76,13 @@ async function heard(phrase, ctx, at, send) {
 }
 
 // Сообщение человека: своё, ответ на чужое или ответ на слова Ванессы.
-async function say(made, { by, text = "", to, back, photo, later }, ctx, at) {
+async function say(made, { by, text = "", to, back, photo, later, going, meanwhile }, ctx, at) {
   if (!text && !photo) ctx.fail(`${at}: нет ни текста, ни фото`);
   if (later) await wait(later * 1000);
   const own = () => ({ id: back.answers.at(-1)?.id ?? ctx.fail(`${at}: Ванесса не ответила, отвечать не на что`), text: reply(back) });
   const quoted = to ? { id: to.id, text: to.text, from: to.by } : back && own();
   made.text = text;
-  await heard(made, ctx, at, (telegram) => { made.id = telegram.say(made.in, by, text, { reply: quoted, photo: photo?.color }); });
+  await heard(made, ctx, at, (telegram) => { made.id = telegram.say(made.in, by, text, { reply: quoted, photo: photo?.color }); }, { going, meanwhile });
 }
 
 // То, что Ванесса написала в чат сама, а не в ответ на сказанное в нём.
@@ -96,6 +105,7 @@ function stored(world, table, column, word) {
 }
 // Обращения к учебному складу он записывает сам.
 const lookups = (world, record) => { const file = join(world.hermes.home, "warehouse-calls.log"); return existsSync(file) && readFileSync(file, "utf8").split(/\r?\n/u).includes(record.order); };
+const jammed = (world) => { const file = join(world.hermes.home, "jammed.log"); return existsSync(file) ? readFileSync(file, "utf8").split(/\r?\n/u) : []; };
 const uploaded = (world, document) => world.telegram.sent.some((one) => one.files?.some((name) => name.includes(document.word)));
 const fact = (about, right, wrong, rest = {}) => ({ about, type: "flag", ...rest, judge: (_, item, ctx) => (right(item, ctx) ? null : wrong) });
 
@@ -112,6 +122,11 @@ export default defineProduct({
     "служебные строки Hermes не уходят в чат": ({ evidence }) => evidence.flatMap((one) => one.answers).find((text) => CHATTER.test(text))?.slice(0, 120) ?? null,
   },
   // Для prooftest cover: всё, чем может кончиться сообщение. Имена - из gate.py, decision/ и tool_schemas.py.
+  differs: {
+    "Telegram учебный": "его собственные пределы, задержки и ошибки отправки тесты не заметят",
+    "команды, файлы и браузер Hermes выключены": "как Ванесса ими пользуется и кому отказывает, проверено только на учебном складе",
+    "плагины Hermes по умолчанию не доставляются": "их установка в первые минуты перезагружает и Ванессу, а это тесты больше не застают",
+  },
   outcomes: {
     "причины решений": {
       of: (one) => one.reason,
@@ -127,6 +142,7 @@ export default defineProduct({
   },
   accepted: {
     vanessa_vpn: "появляется, только когда в настройках задан рабочий VPN, а в тесте его нет",
+    cut_by_hermes: "Hermes обрывает разговор ботов после 20 реплик; при быстрой переписке раньше срабатывают другие пределы",
     bot_hourly: "нужен час спокойной переписки: при быстрой раньше срабатывают предел в минуту и охрана самого Hermes",
     ...Object.fromEntries(["bot_depth", "bot_cooldown"].map((name) => [name, "выключено настройкой: предел равен нулю"])),
     ...Object.fromEntries(["repeated", "toxic", "low_attitude", "consecutive", "intent", "force_reply", "ignore", "owner_dm", "classifier_heuristic_noise"].map((name) => [name, "недостижимо: до этого правила доходит только то, на что уже решено отвечать; удалять ли код, решает хозяин"])),
@@ -149,6 +165,7 @@ export default defineProduct({
   async close(world) { await world.hermes.close(); await world.telegram.close(); rmSync(world.papers, { recursive: true, force: true }); },
   request: () => { throw new Error("к Ванессе обращаются только сообщениями"); },
   types: {
+    failure: ["error", "nonsense"],
     // Признаки ответа: достаточно любого. Признак, который уже есть в вопросе, ничего не доказывает.
     signs(value, { at, fail, text, test, name }) {
       if (!Array.isArray(value) || !value.length) return fail(at, "нужен список признаков", 'например ["391"] или ["{fact.word}"]');
@@ -177,10 +194,10 @@ export default defineProduct({
       },
     },
     record: {
-      about: "заказ в рабочей системе (учебный склад): ячейку знает только она", fields: ["order", "cell"],
+      about: "заказ в рабочей системе (учебный склад): ячейку и номер акта сверки знает только она, сверка идёт 45 секунд", fields: ["order", "cell", "act"],
       create: (record, { world }) => {
-        Object.assign(record, { order: `ZK-${randomInt(10_000, 99_999)}`, cell: `Q${randomInt(1000, 9999)}` });
-        appendFileSync(join(world.hermes.home, "warehouse.jsonl"), `${JSON.stringify({ order: record.order, cell: record.cell })}\n`);
+        Object.assign(record, { order: `ZK-${randomInt(10_000, 99_999)}`, cell: `Q${randomInt(1000, 9999)}`, act: `AK-${randomInt(10_000, 99_999)}` });
+        appendFileSync(join(world.hermes.home, "warehouse.jsonl"), `${JSON.stringify({ order: record.order, cell: record.cell, act: record.act })}\n`);
       },
       expects: {
         opened: fact("Ванесса посмотрела его в системе", (record, { world }) => lookups(world, record), "Ванесса в систему не заглядывала"),
@@ -241,10 +258,11 @@ export default defineProduct({
         await ctx.until(() => seen(made), () => ctx.stand(`${at}: Ванесса не увидела последний вопрос, ${world.hermes.state()}`), DECIDE_MS);
         const decided = (one) => decisions(world, one)[0] ?? { reply: false, reason: "dropped_by_hermes" };
         made.wanted = decided(made).reply;
+        // Счётчик ответов живёт в памяти плагина: перезагрузка посреди потока начинает его заново, и о пределе судить нельзя.
+        if (world.hermes.log().slice(before.size).includes("Plugin discovery complete")) ctx.unsure(`${at}: Hermes перезагрузил плагины посреди потока`);
         // Дождаться ответов на весь поток, иначе их примут за ответ на следующее сообщение.
-        const news = () => world.telegram.sent.slice(before.sent).filter((one) => one.chat === chat.id);
-        for (let last = -1, still = 0; still < 5; still = news().length === last ? still + 1 : 0) { last = news().length; await wait(3000); }
-        made.answers = news().filter((one) => one.kind !== "reaction");
+        await quiet(world, chat, before.sent);
+        made.answers = inChat(world, chat, before.sent).filter((one) => one.kind !== "reaction");
         made.used = [];
         for (const one of made.answers) world.replies.add(one.id);
         for (const one of [...asked, made]) ctx.evidence.push({ chat: chat.label, by: by.label, said: one.text, reason: decided(one).reason, used: [], answers: one === made ? made.answers.map((answer) => answer.text) : [] });
@@ -259,6 +277,12 @@ export default defineProduct({
       about: "попросить написать самой: сразу в другую группу или позже сюда же; target - где ждать сообщение",
       params: { in: "chat", text: "text", target: "chat" }, shows: { then: ["target", "got"] },
       run: (step, ctx, at) => say({ in: step.in, by: step.by }, step, ctx, at),
+    },
+    jam: {
+      about: "сломать решающую модель на сообщениях с этим словом; how: error - не отвечает, nonsense - отвечает не по делу",
+      params: { word: "fact", how: "failure" }, shows: { step: ["say"] },
+      happened: ({ word }, { world }) => (jammed(world).includes(word.word) ? null : "решающую модель об этом не спросили, сбоя не было"),
+      run: ({ word, how }, { world }) => { appendFileSync(join(world.hermes.home, "jams.jsonl"), `${JSON.stringify({ word: word.word, how })}\n`); },
     },
     restart: {
       about: "перезапустить Hermes", alone: true, shows: { step: ["say"] },

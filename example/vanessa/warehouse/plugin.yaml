@@ -5,3 +5,4 @@ description: Учебный склад. Безобидный рабочий ин
 kind: standalone
 provides_tools:
   - warehouse_lookup
+  - warehouse_audit
