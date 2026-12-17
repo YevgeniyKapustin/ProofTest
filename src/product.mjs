@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
+import { signsType } from "./kit.mjs";
 
 export const BASIC_TYPES = ["text", "raw", "count", "flag"];
 // Чем действие даёт себя проверить. Без этого его можно написать в тесте и ничего не доказать.
@@ -29,7 +30,8 @@ export function defineProduct(product) {
   const problems = [];
   const kinds = { ...product.kinds, secret: SECRET };
   const actions = product.actions ?? {};
-  const known = new Set([...BASIC_TYPES, ...Object.keys(product.types ?? {}), ...Object.keys(kinds), ...Object.values(kinds).map((kind) => kind.family).filter(Boolean)]);
+  const types = { signs: signsType, ...product.types };
+  const known = new Set([...BASIC_TYPES, ...Object.keys(types), ...Object.keys(kinds), ...Object.values(kinds).map((kind) => kind.family).filter(Boolean)]);
   const params = (at, spec) => {
     for (const [name, type] of Object.entries(spec ?? {})) if (!baseType(type).split("|").every((one) => known.has(one))) problems.push(`${at}.${name}: неизвестный тип «${type}»`);
   };
@@ -42,7 +44,10 @@ export function defineProduct(product) {
   for (const [name, why] of Object.entries(product.accepted ?? {})) need(String(why ?? "").length >= 15, `accepted.«${name}»: напиши причину, почему это не проверяют`);
   for (const [what, why] of Object.entries(product.differs ?? {})) need(String(why ?? "").length >= 15, `differs.«${what}»: напиши, чего из-за этого отличия тесты не заметят`);
   for (const [name, action] of Object.entries(actions)) need(!action.happened || typeof action.happened === "function", `actions.${name}.happened: нужна функция (шаг, ctx) => null или почему условия не было`);
-  need(typeof product.request === "function", "request: нет функции, которая обращается к продукту");
+  const asks = Object.values(actions).some((action) => action.request) || Object.values(kinds).some((kind) => kind.places);
+  need(typeof product.request === "function" || !asks, "request: нет функции, которая обращается к продукту");
+  need(!product.journal || typeof product.journal.read === "function", "journal.read: нужна функция (world) => журнал продукта");
+  need(!product.outage || typeof product.outage === "function", "outage: нужна функция (world, журнал) => null или что не работало");
   need(Object.values(kinds).some((kind) => kind.actor), "kinds: нет участника (actor: true)");
   for (const [name, kind] of Object.entries(kinds)) {
     params(`kinds.${name}.params`, kind.params);
@@ -67,7 +72,7 @@ export function defineProduct(product) {
     }
   }
   if (problems.length) throw new Error(`описание продукта неполное:\n${[...new Set(problems)].map((one) => `  - ${one}`).join("\n")}`);
-  return { ...product, kinds, actions, timing: { pollMs: 200, seenMs: 15_000, ...product.timing } };
+  return { ...product, types, kinds, actions, timing: { pollMs: 200, seenMs: 15_000, ...product.timing } };
 }
 
 const actionMaking = (actions, kind) => Object.values(actions).some((action) => action.makes?.kind === kind);

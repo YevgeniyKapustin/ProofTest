@@ -1,5 +1,7 @@
 export { defineProduct, loadRows } from "./product.mjs";
 export { httpRequest } from "./http.mjs";
+export { startProcess, tempHome } from "./process.mjs";
+export { flag, signs } from "./kit.mjs";
 export { check } from "./check.mjs";
 export { run } from "./run.mjs";
 export { repeat } from "./repeat.mjs";

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { blank } from "./blank.mjs";
 import { check } from "./check.mjs";
 import { cover } from "./cover.mjs";
+import { lastRun, longestFirst, rememberRun } from "./last.mjs";
 import { prove } from "./prove.mjs";
+import { explain, GREEN, junit, lines, RED, total } from "./report.mjs";
 import { suite } from "./suite.mjs";
 import { words } from "./words.mjs";
 
@@ -15,7 +17,8 @@ const HELP = `prooftest <команда> [файлы] [--config prooftest.config
   words [слово]     словарь продукта: что можно написать в тесте
   new <строка>      бланк теста для строки поведения
   check [файлы]     проверить тесты, не запуская
-  run [файлы]       запустить; --jobs N разом (4), --times N раз всё подряд (1), --json
+  run [файлы]       запустить; --jobs N разом (4), --times N раз всё подряд (1),
+                    --failed - только то, что в прошлый раз не прошло, --json, --junit файл - отчёт для CI
   cover [прогоны]   чего тесты не проверяют; прогоны - файлы, которые напечатал run --json
   prove [файлы]     по очереди не выполнять каждое действие: тест обязан покраснеть
 
@@ -24,11 +27,12 @@ const HELP = `prooftest <команда> [файлы] [--config prooftest.config
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { config: { type: "string", default: "prooftest.config.mjs" }, jobs: { type: "string", default: "4" }, times: { type: "string", default: "1" }, json: { type: "boolean" }, help: { type: "boolean" } },
+  options: { config: { type: "string", default: "prooftest.config.mjs" }, jobs: { type: "string" }, times: { type: "string", default: "1" }, failed: { type: "boolean" }, json: { type: "boolean" }, junit: { type: "string" }, help: { type: "boolean" } },
 });
 const [command, ...rest] = positionals;
-const RED = ["упало", "отклонён"];
-const GREEN = ["прошло", "нестабильно"];
+const say = (list) => { for (const line of list) console.log(line); };
+// Прогон прервали: погасить продукт, а не бросить его работать.
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
 
 async function load() {
   const path = resolve(values.config);
@@ -37,7 +41,7 @@ async function load() {
 }
 
 function sources(dir, chosen = rest) {
-  const files = chosen.length ? chosen.map((file) => resolve(file)) : readdirSync(dir).filter((name) => /\.ya?ml$/u.test(name)).sort().map((name) => join(dir, name));
+  const files = chosen.length ? chosen.map((file) => [file, join(dir, `${file}.yaml`)].find(existsSync) ?? file).map((file) => resolve(file)) : readdirSync(dir).filter((name) => /\.ya?ml$/u.test(name)).sort().map((name) => join(dir, name));
   if (!files.length) throw new Error(`в ${dir} нет тестов`);
   return files.map((path) => ({ name: basename(path).replace(/\.ya?ml$/u, ""), source: readFileSync(path, "utf8") }));
 }
@@ -50,8 +54,6 @@ function checked({ name, source }, product) {
   return result;
 }
 
-const explain = ({ errors = [], notes = [] }) => [...errors.map((one) => `    ${one.at}: ${one.problem}\n      → ${one.fix}`), ...notes.map((note) => `    заметка: ${note}`)].forEach((line) => console.log(line));
-
 const commands = {
   words: ({ product }) => console.log(words(product, rest[0])),
   new: ({ product }) => process.stdout.write(blank(rest[0], product)),
@@ -59,18 +61,25 @@ const commands = {
     for (const file of sources(dir)) {
       const result = checked(file, product);
       console.log(`${result.errors.length ? "✗ отклонён" : "✓ годен"}  ${file.name}`);
-      explain(result);
+      say(explain(result));
       if (result.errors.length) process.exitCode = 1;
     }
   },
   run: async ({ product, dir }) => {
-    const world = await product.open?.();
-    const files = Array.from({ length: Math.max(1, Number(values.times)) }, () => sources(dir)).flat();
+    const config = resolve(values.config);
+    const known = lastRun(config);
+    const chosen = longestFirst(sources(dir), known).filter((file) => !values.failed || known[file.name]?.verdict !== "прошло");
+    if (!chosen.length) return console.log("в прошлый раз всё прошло, повторять нечего");
+    const files = Array.from({ length: Math.max(1, Number(values.times)) }, () => chosen).flat();
     const rejected = (file) => { const { errors } = checked(file, product); return errors.length ? { verdict: "отклонён", errors } : null; };
+    const world = await product.open?.();
+    const start = performance.now();
     let results;
-    try { results = await suite(files, product, { world, jobs: Number(values.jobs), rejected, done: values.json ? undefined : print }); } finally { await product.close?.(world); }
-    console.log(values.json ? JSON.stringify(results, null, 2) : total(results));
-    process.exitCode = results.some((one) => RED.includes(one.verdict)) ? 1 : results.every((one) => GREEN.includes(one.verdict)) ? 0 : 2;
+    try { results = await suite(files, product, { world, jobs: Number(values.jobs ?? product.jobs ?? 4), rejected, done: values.json ? undefined : (one) => say(lines(one)) }); } finally { await product.close?.(world); }
+    rememberRun(config, results);
+    if (values.junit) writeFileSync(values.junit, junit(results, product));
+    console.log(values.json ? JSON.stringify(results, null, 2) : total(results, performance.now() - start));
+    return process.exitCode = results.some((one) => RED.includes(one.verdict)) ? 1 : results.every((one) => GREEN.includes(one.verdict)) ? 0 : 2;
   },
   cover: ({ product, dir }) => {
     const results = rest.length ? rest.flatMap((file) => JSON.parse(readFileSync(file, "utf8"))) : null;
@@ -97,13 +106,6 @@ const commands = {
     }
   },
 };
-function print(result) {
-  const score = result.score && !result.reason ? `  ${result.score}` : "";
-  console.log(`${mark(result.verdict)} ${result.verdict.padEnd(15)} ${result.test}  ${(result.ms / 1000).toFixed(1)} с${score}${result.reason ? `\n    ${result.reason}` : ""}`);
-  explain(result);
-}
-const mark = (verdict) => (verdict === "прошло" ? "✓" : verdict === "нестабильно" ? "~" : RED.includes(verdict) ? "✗" : "?");
-const total = (results) => `\nитого: ${Object.entries(Object.groupBy(results, (one) => one.verdict)).map(([verdict, list]) => `${verdict} ${list.length}`).join(", ")}`;
 
 if (!commands[command] || values.help) {
   console.log(HELP);

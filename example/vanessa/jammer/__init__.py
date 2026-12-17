@@ -17,7 +17,7 @@ _JOBS = {
     "nonsense": "You are a lightweight decision gate",
     "slow": "You are the memory of Vanessa",
 }
-_SLOW_SECONDS = 240
+_SLOW_SECONDS = 180
 
 
 def _jam(messages: object) -> dict | None:

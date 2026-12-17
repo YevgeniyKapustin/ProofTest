@@ -10,8 +10,8 @@ const ROWS = {
   "B-1": { when: "Бота спрашивают", then: "Бот отвечает", from: "проба" },
   "B-2": { when: "Бота не спрашивают", then: "Бот молчит", from: "проба" },
 };
-// replies: что бот ответит на каждый следующий вопрос; null - молчит, Error - стенд не отвечает.
-function bot(replies, { need, rows = ROWS, always, log = [], happened } = {}) {
+// replies: что бот ответит на каждый следующий вопрос; null - молчит, Error - стенд не отвечает. rest - остальное описание продукта.
+function bot(replies, { log = [], happened, ...rest } = {}) {
   let active = 0;
   const speak = async (text) => {
     log.push({ text, others: active });
@@ -23,7 +23,7 @@ function bot(replies, { need, rows = ROWS, always, log = [], happened } = {}) {
     return { status: 200, body: { reply } };
   };
   return defineProduct({
-    rows, need, always, timing: { pollMs: 1, seenMs: 20 }, request: (_, { body }) => speak(body),
+    rows: ROWS, ...rest, timing: { pollMs: 1, seenMs: 20 }, request: (_, { body }) => speak(body),
     kinds: {
       person: { actor: true, create: () => {} },
       answer: { fields: ["reply"], expects: {
@@ -49,7 +49,10 @@ const CASES = [
   ["одно падение из трёх порог прощает, но не прячет", ["да", null, "да"], "2 из 3", "нестабильно", 3],
   ["два падения - дальше не пробуем", [null], "2 из 3", "упало", 2],
   ["всегда означает всегда", ["да", "да", null], "3 из 3", "упало", 3],
-  ["стенд съел попытки: о продукте это не говорит", ["да", network(), null], "2 из 3", "стенд", 3],
+  ["попытка, которую съел стенд, в счёт не идёт", ["да", network(), "да"], "2 из 3", "прошло", 3],
+  ["и без порога такую попытку повторяем", [network(), "да"], undefined, "прошло", 2],
+  ["стенд не отвечает - красного нет, но и дальше не пробуем", ["да", network()], "2 из 3", "стенд", 3],
+  ["стенд не спасает от падений", [null, network(), null], "2 из 3", "упало", 4],
 ];
 for (const [name, replies, need, verdict, tries] of CASES)
   test(`порог: ${name}`, async () => {

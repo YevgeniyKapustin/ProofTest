@@ -5,6 +5,7 @@
 import { check } from "./check.mjs";
 import { createContext, red, refusalForm, stop, together, Verdict } from "./context.mjs";
 import { baseType, isVisible } from "./product.mjs";
+import { follow, mark } from "./trail.mjs";
 
 // skip - номера шагов, которые не выполнять (см. prove.mjs).
 export async function run(source, product, { world, skip = new Set() } = {}) {
@@ -14,9 +15,11 @@ export async function run(source, product, { world, skip = new Set() } = {}) {
   const env = { product, test, ctx, skip, ever: new Set(), refused: [], done: [], gaps: [], phase: "given" };
   let result;
   try {
+    await mark(env);
     await prepare(env);
     env.phase = "when";
     for (const group of groups(test.when)) {
+      await mark(env);
       await (group.length > 1 ? race(env, group) : act(env, group[0]));
       const { step, i } = group.at(-1);
       await always(env, title(step, i));
@@ -27,17 +30,23 @@ export async function run(source, product, { world, skip = new Set() } = {}) {
     await happened(env);
     result = env.gaps.length ? { verdict: "не проверено", reason: env.gaps.join("; ") } : { verdict: "прошло" };
   } catch (error) {
-    result = failure(env, error);
+    result = await failure(env, error);
   }
   const left = await cleanup(env);
   if (left.length && result.verdict === "прошло") result = { verdict: "упало", reason: `уборка: ${left[0]}` };
   return masked(ctx, { row: test.row, ...result, notes, left, evidence: ctx.evidence });
 }
 
-function failure(env, error) {
-  if (!(error instanceof Verdict)) return { verdict: "упало", reason: `сбой: ${error.message}` };
-  return { verdict: env.phase === "given" && error.verdict === "упало" && !error.certain ? "не подготовлено" : error.verdict, reason: error.message };
+async function failure(env, error) {
+  const { outage, ...trail } = await follow(env);
+  // Так падает и продукт, который ответил не тем, и ошибка в его описании: место в коде их различит.
+  if (!(error instanceof Verdict)) return { verdict: "упало", reason: `сбой: ${error.message}${place(error)}`, ...trail };
+  // Не дождались, а у стенда в это время был сбой: о продукте это ничего не говорит.
+  if (outage && error.absent) return { verdict: "стенд", reason: `${error.message}; в это время: ${outage}`, ...trail };
+  return { verdict: env.phase === "given" && error.verdict === "упало" && !error.certain ? "не подготовлено" : error.verdict, reason: error.message, ...trail };
 }
+
+const place = ({ stack = "" }) => { const [, file] = /\n\s+at .*?([^\s()/\\]+\.[cm]?[jt]s:\d+):\d+/u.exec(stack) ?? []; return file ? ` (${file})` : ""; };
 
 async function cleanup(env) {
   const left = [];
@@ -101,7 +110,7 @@ const gone = (item) => item.ended || item.in?.ended;
 // Следующий шаг - только когда новое дошло до всех: иначе его приход спутают с последствием шага.
 async function arrive({ product, ctx }, item) {
   const { arrives, places } = product.kinds[item.kind];
-  if (arrives) await together(audience(item), (actor) => ctx.until(() => places[arrives](item, actor, ctx.moment()), () => red(`«${item.label}» не появилось у ${actor.label}: ${arrives}`)));
+  if (arrives) await together(audience(item), (actor) => ctx.until(() => places[arrives](item, actor, ctx.moment()), () => red(`«${item.label}» не появилось у ${actor.label}: ${arrives}`, { absent: true })));
 }
 
 // ---------- when ----------
@@ -156,7 +165,7 @@ async function perform({ ctx }, action, live, at) {
   live.going?.();
   const response = await sent;
   const right = action.ok ? response.status === action.ok : response.status >= 200 && response.status < 300;
-  if (!right) red(`${at}: ответ ${response.status} ${ctx.code(response) ?? ""}, ожидался ${action.ok ?? "успех"}`);
+  if (!right) red(`${at}: ответ ${response.status} ${ctx.code(response) ?? ""}, ожидался ${action.ok ?? "успех"}`, { absent: true });
   return action.done?.(response, live, ctx, at);
 }
 
@@ -230,7 +239,7 @@ async function shown(env, wanted, message) {
     dark = seen.filter(([, , places]) => places.length);
     left = dark.map(([actor, item]) => [actor, item]);
     return !left.length;
-  }, () => red(message(...dark[0])));
+  }, () => red(message(...dark[0]), { absent: true }));
 }
 
 // ---------- then ----------
@@ -262,7 +271,7 @@ async function expectation(env, item, rule, raw, at) {
   let wrong = null;
   const right = async () => { wrong = await rule.judge(want, item, env.ctx.moment()); return !wrong; };
   try {
-    await env.ctx.until(right, () => red(`${at}: ${wrong}`), rule.once ? 0 : undefined);
+    await env.ctx.until(right, () => red(`${at}: ${wrong}`, { absent: !rule.negative }), rule.once ? 0 : undefined);
   } catch (error) {
     // «Не проверено» не мешает заметить настоящее падение в остальных проверках.
     if (error.verdict !== "не проверено") throw error;

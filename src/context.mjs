@@ -8,7 +8,8 @@ export class Verdict extends Error {
   }
 }
 export const stop = (verdict, message) => { throw new Verdict(verdict, message); };
-export const red = (message) => stop("упало", message);
+// absent - не дождались того, что должно было появиться. Такое бывает и от сбоя стенда, а лишнее, что продукт показал, - нет.
+export const red = (message, { absent = false } = {}) => { throw Object.assign(new Verdict("упало", message), { absent }); };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const ok = (status) => status >= 200 && status < 300;
@@ -30,7 +31,7 @@ export function createContext(product, world) {
     // Случайное имя: данные теста не путаются ни с чужими, ни с прошлым прогоном.
     unique: (prefix = "") => `${prefix}${randomBytes(6).toString("hex")}`,
     fill: (text) => text.replace(/\{(\w+)\.(\w+)\}/gu, (_, name, field) => items.get(name)[field]),
-    fail: red,
+    fail: (message) => red(message, { absent: true }),
     unsure: (message) => stop("не проверено", message),
     stand: (message) => stop("стенд", message),
     cleanup: (undo) => ctx.undo.push(undo),
@@ -38,7 +39,7 @@ export function createContext(product, world) {
     call: (actor, [method, path, body]) => call(product, ctx, actor, { method, path, body }),
     must: async (actor, request, status) => {
       const response = await ctx.call(actor, request);
-      if (status ? response.status !== status : !ok(response.status)) red(`${actor.label}: ${answered(ctx, request, response)}, ожидался ${status ?? "успех"}`);
+      if (status ? response.status !== status : !ok(response.status)) red(`${actor.label}: ${answered(ctx, request, response)}, ожидался ${status ?? "успех"}`, { absent: true });
       return response.body;
     },
     until: async (ready, late, waitMs = product.timing.seenMs) => {
@@ -48,6 +49,16 @@ export function createContext(product, world) {
         await sleep(product.timing.pollMs);
       }
       return null;
+    },
+    // Ждёт, пока read() не перестанет меняться на ms миллисекунд: когда заранее неизвестно, сколько частей придёт.
+    still: async (read, ms) => {
+      let last = JSON.stringify(await read());
+      for (let since = Date.now(); Date.now() - since < ms;) {
+        await sleep(Math.min(ms, product.timing.pollMs));
+        const now = JSON.stringify(await read());
+        if (now !== last) since = Date.now();
+        last = now;
+      }
     },
     // Чтения одного момента: одно и то же место для одного человека спрашиваем один раз.
     moment: () => {
@@ -67,15 +78,17 @@ const answered = (ctx, [method, path], response) => `${method} ${path.split("?")
 
 async function call(product, ctx, actor, request) {
   const what = `${request.method} ${request.path.split("?")[0]}`;
+  const said = `${actor.label}: ${what}`;
   let response;
   try {
     response = await product.request(actor, request, ctx.world);
   } catch (error) {
+    ctx.log.push({ what, text: "", said: `${said} → ${error.cause?.code ?? error.message}` });
     if (error.cause?.code || NETWORK.has(error.name)) stop("стенд", `${what}: нет ответа (${error.cause?.code ?? error.name})`);
     throw error;
   }
   response.text ??= JSON.stringify(response.body ?? null);
-  ctx.log.push({ what, text: response.text });
+  ctx.log.push({ what, text: response.text, said: `${said} → ${response.status} ${ctx.code(response) ?? ""}`.trim() });
   blame(product, ctx, what, response);
   const broken = product.shape?.(request, response);
   // Ответ не той формы - поломка продукта, когда бы она ни встретилась, даже при подготовке данных.
@@ -101,13 +114,16 @@ function opened(product, ctx, actor, path, closed, response) {
   return red(`${actor.label}: ${answered(ctx, ["GET", path], response)}, ожидался успех`);
 }
 
+// Значение целиком, а не кусок другого: номер 5 не виден в числе 15.
+const named = (text, value) => new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape?.(String(value)) ?? String(value).replace(/[$()*+.?[\\\]^{|}]/gu, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(text);
+
 // В отказе не должно быть чужих данных: ни id, которого человек не называл сам, ни полей, закрытых описанием продукта.
 export function refusalForm(product, ctx, actor, request, response, at) {
   const said = JSON.stringify(request);
   for (const item of ctx.items.values()) {
     if (item === actor) continue;
     const closed = (product.kinds[item.kind].private ?? []).map((field) => item[field]);
-    for (const value of [item.id, ...closed]) if (value && !said.includes(value) && response.text.includes(value)) red(`${at}: в отказе видны данные «${item.label}»`);
+    for (const value of [item.id, ...closed]) if (value && !named(said, value) && named(response.text, value)) red(`${at}: в отказе видны данные «${item.label}»`);
   }
   const broken = product.refusalShape?.(response);
   if (broken) red(`${at}: ${broken}`);

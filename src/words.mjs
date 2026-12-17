@@ -8,11 +8,11 @@ export function words(product, part) {
   const kind = ([name, one]) => line(name, one.about, [
     ["поля", params(one.params)],
     ["в тексте", (one.fields ?? []).map((field) => `{имя.${field}}`).join(", ")],
-    ["ожидания", [...(one.actor ? SIGHT : []), ...Object.entries(one.expects ?? {}).map(([key, want]) => `${key}${want.about ? ` (${want.about})` : ""}`)].join(", ")],
+    ["ожидания", [...(one.actor ? SIGHT : []), ...Object.entries(one.expects ?? {}).map(([key, want]) => `${key}${want.type && want.type !== "flag" ? `: ${want.type}` : ""}${want.about ? ` (${want.about})` : ""}`)].join(", ")],
     ["где видно", Object.keys(one.places ?? {}).join(", ")],
   ]);
   if (part && product.actions[part]) return action([part, product.actions[part]]);
   if (part && product.kinds[part]) return kind([part, product.kinds[part]]);
   if (part) throw new Error(`слова «${part}» нет ни в given, ни в when`);
-  return `given (is: ...)\n${Object.entries(product.kinds).map(kind).join("\n")}\n\nwhen (do: ...)\n${Object.entries(product.actions).map(action).join("\n")}\n\n? - поле можно опустить, [...] - список`;
+  return `given (is: ...)\n${Object.entries(product.kinds).map(kind).join("\n")}\n\nwhen (do: ...)\n${Object.entries(product.actions).map(action).join("\n")}\n\n? - поле можно опустить, [...] - список, flag и ожидание без типа - true, signs - список признаков: ["391", "{fact.word}"]`;
 }
