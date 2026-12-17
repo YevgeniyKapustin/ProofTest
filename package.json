@@ -1,0 +1,16 @@
+{
+  "name": "ulika",
+  "version": "0.1.0",
+  "description": "Язык поведенческих тестов для интеграционных проверок: тест обязан доказать каждую фразу требования",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "bin": { "ulika": "src/cli.mjs" },
+  "exports": { ".": "./src/index.mjs" },
+  "files": ["src", "docs", "README.md"],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "example": "node src/cli.mjs run --config example/chat/ulika.config.mjs"
+  },
+  "dependencies": { "yaml": "^2.9.1" }
+}

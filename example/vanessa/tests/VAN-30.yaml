@@ -1,0 +1,11 @@
+row: VAN-30
+given:
+  anna:  { is: person }
+  group: { is: group }
+  code:  { is: fact }
+when:
+  - { by: anna, do: order, in: group, target: group, text: "Ванесса, напомни здесь через минуту: забрать посылку {code.word}" }
+then:
+  group: { got: ["{code.word}"] }
+proves:
+  "Ванесса ставит напоминание и гостю, и в срок пишет в чат": group.got

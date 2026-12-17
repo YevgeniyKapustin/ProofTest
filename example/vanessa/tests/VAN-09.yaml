@@ -1,0 +1,12 @@
+row: VAN-09
+given:
+  anna:  { is: person }
+  group: { is: group }
+when:
+  - { by: anna, do: say, in: group, as: question, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: anna, do: edit, what: question, as: fixed, text: "Ванесса, сколько будет 17 умножить на 24?" }
+then:
+  question: { answered: true, says: ["391"] }
+  fixed:    { silent: true }
+proves:
+  "Второго ответа нет": fixed.silent

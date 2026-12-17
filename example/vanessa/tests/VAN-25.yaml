@@ -1,0 +1,15 @@
+row: VAN-25
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+  photo: { is: picture }
+when:
+  - { by: boris, do: say, in: group, as: posted, photo: photo }
+  - { by: anna,  do: say, in: group, as: ask, text: "Ванесса, какого цвета картинка, которую прислали выше?" }
+then:
+  posted: { silent: true }
+  ask:    { answered: true, sees: photo }
+proves:
+  "На само фото Ванесса молчит": posted.silent
+  "на вопрос отвечает по тому, что на фото": ask.sees

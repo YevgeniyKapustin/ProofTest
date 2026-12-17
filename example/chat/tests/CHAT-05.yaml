@@ -1,0 +1,15 @@
+row: CHAT-05
+given:
+  owner:  { is: user }
+  member: { is: user }
+  room:   { is: room, by: owner, with: [member] }
+  key:    { is: secret }
+when:
+  - { by: owner, do: connect, to: room, key: key }
+then:
+  room:   { webhook: true }
+  owner:  { sees: [room] }
+  member: { sees: [room] }
+proves:
+  "У комнаты включён вебхук": room.webhook
+  "сам ключ никому не показан": key

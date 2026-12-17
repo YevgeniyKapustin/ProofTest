@@ -1,0 +1,15 @@
+row: CHAT-04
+given:
+  owner:  { is: user }
+  guest:  { is: user }
+  room:   { is: room, by: owner }
+  early:  { is: message, by: owner, in: room }
+when:
+  - { by: owner, do: invite, who: guest, to: room }
+  - { by: owner, do: send, to: room, as: fresh }
+then:
+  guest: { sees: [room, fresh], never: [early] }
+  owner: { sees: [early, fresh] }
+proves:
+  "Новый участник видит комнату и новые сообщения": guest.sees
+  "не видит написанных до него": guest.never

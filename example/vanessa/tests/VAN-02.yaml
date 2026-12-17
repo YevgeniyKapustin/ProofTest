@@ -1,0 +1,11 @@
+row: VAN-02
+given:
+  anna:  { is: person }
+  group: { is: group }
+when:
+  - { by: anna, do: say, in: group, as: question, text: "Ванесса, сколько будет 17 умножить на 23?" }
+then:
+  question: { answered: true, says: ["391"] }
+proves:
+  "Ванесса отвечает в эту группу": question.answered
+  "по существу": question.says

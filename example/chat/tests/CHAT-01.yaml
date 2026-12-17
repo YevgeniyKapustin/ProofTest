@@ -1,0 +1,18 @@
+row: CHAT-01
+given:
+  owner:  { is: user }
+  member: { is: user }
+  room:   { is: room, by: owner, with: [member] }
+  hello:  { is: message, by: owner, in: room }
+when:
+  - { by: owner,  do: remove, who: member, from: room }
+  - { by: member, do: send, to: room, refused: unknown_room }
+  - { by: owner,  do: send, to: room, as: later }
+then:
+  member: { loses: [room, hello], never: [later] }
+  owner:  { sees: [room, hello, later] }
+  room:   { members: [owner] }
+proves:
+  "Удалённый теряет комнату и всю переписку": member.loses
+  "написать в неё он не может": when.2
+  "у остальных всё на месте": owner.sees

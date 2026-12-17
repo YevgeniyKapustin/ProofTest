@@ -1,0 +1,17 @@
+row: SHOP-02
+given:
+  anna:  { is: buyer, money: 40 }
+  tea:   { is: goods, by: anna, price: 30, left: 5 }
+  first: { is: order, by: anna, of: tea }
+  box:   { is: order, by: anna, of: tea }
+when:
+  - { by: anna, do: pay, what: first }
+  - { by: anna, do: pay, what: box, refused: not_enough_money }
+then:
+  first: { status: paid }
+  box:   { status: new }
+  anna:  { money: 10 }
+  tea:   { left: 4 }
+proves:
+  "Отказ `not_enough_money`": when.2
+  "счёт, склад и заказ прежние": when.2

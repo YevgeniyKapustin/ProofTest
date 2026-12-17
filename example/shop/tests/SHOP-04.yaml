@@ -1,0 +1,19 @@
+row: SHOP-04
+given:
+  anna:  { is: buyer, money: 100 }
+  boris: { is: buyer, money: 100 }
+  tea:   { is: goods, by: anna, price: 30, left: 5 }
+  mine:  { is: order, by: boris, of: tea }
+  box:   { is: order, by: anna, of: tea }
+when:
+  - { by: boris, do: pay, what: mine }
+  - { by: boris, do: pay, what: box, refused: unknown_order }
+then:
+  anna:  { sees: [box], money: 100 }
+  boris: { never: [box], money: 70 }
+  mine:  { status: paid }
+  box:   { status: new }
+proves:
+  "Заказ ему не виден": boris.never
+  "оплатить его он не может": when.2
+  "деньги обоих прежние": when.2

@@ -1,0 +1,15 @@
+row: VAN-31
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+  code:  { is: fact }
+when:
+  - { by: anna,  do: say, in: group, as: told, text: "Ванесса, запомни для чата: бронь {code.word} на шашлыки в субботу" }
+  - { by: boris, do: say, in: group, as: ask, text: "Ванесса, какая у нас бронь на шашлыки?" }
+then:
+  told: { answered: true, saved: true }
+  ask:  { answered: true, says: ["{code.word}"] }
+proves:
+  "Ванесса запоминает": told.saved
+  "потом называет решение": ask.says

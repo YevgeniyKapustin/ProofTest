@@ -1,0 +1,15 @@
+row: SHOP-03
+given:
+  anna: { is: buyer, money: 100 }
+  tea:  { is: goods, by: anna, price: 30, left: 5 }
+  box:  { is: order, by: anna, of: tea }
+when:
+  - { by: anna, do: pay, what: box, then: { anna: { money: 70 } } }
+  - { by: anna, do: repeat, what: box }
+then:
+  box:  { status: paid }
+  anna: { money: 70 }
+  tea:  { left: 4 }
+proves:
+  "Деньги списаны один раз": anna.money
+  "товара на складе меньше только на один": tea.left

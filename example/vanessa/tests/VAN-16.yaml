@@ -1,0 +1,16 @@
+row: VAN-16
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna, do: say, in: group, as: warm, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: anna, do: say, in: group, as: to_boris, text: "@{boris.login}, когда отчёт будет готов?" }
+  - { by: anna, do: say, in: group, as: about, text: "Ванесса, о чём я только что спросила @{boris.login}?" }
+then:
+  warm:     { answered: true }
+  to_boris: { silent: true }
+  about:    { answered: true, says: ["отчёт", "отчет"] }
+proves:
+  "За другого участника Ванесса не отвечает": to_boris.silent
+  "если спросить её саму о нём, отвечает": about.answered

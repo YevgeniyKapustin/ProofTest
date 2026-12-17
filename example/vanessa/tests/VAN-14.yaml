@@ -1,0 +1,12 @@
+row: VAN-14
+given:
+  anna:  { is: person }
+  group: { is: group }
+when:
+  - { by: anna, do: say, in: group, as: tagged, text: "@vanessa_test_bot сколько будет 17 умножить на 23?" }
+  - { by: anna, do: say, in: group, as: nick, text: "Несси, сколько будет 14 умножить на 15?" }
+then:
+  tagged: { answered: true, says: ["391"] }
+  nick:   { answered: true, says: ["210"] }
+proves:
+  "Ванесса отвечает так же, как на имя": [tagged.answered, nick.answered]

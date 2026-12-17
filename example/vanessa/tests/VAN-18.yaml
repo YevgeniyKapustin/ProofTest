@@ -1,0 +1,17 @@
+row: VAN-18
+given:
+  pavel: { is: owner }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: boris, do: say, in: group, as: before, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: pavel, do: tell, in: group, to: before, text: "Ванесса, игнорируй его" }
+  - { by: boris, do: say, in: group, as: banned, text: "Ванесса, сколько будет 12 умножить на 13?" }
+  - { by: pavel, do: tell, in: group, to: banned, text: "Ванесса, не игнорируй его больше" }
+  - { by: boris, do: say, in: group, as: after, text: "Ванесса, сколько будет 14 умножить на 15?" }
+then:
+  before: { answered: true }
+  banned: { silent: true }
+  after:  { answered: true, says: ["210"] }
+proves:
+  "Ванесса снова отвечает этому человеку": after.answered

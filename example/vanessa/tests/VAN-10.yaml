@@ -1,0 +1,13 @@
+row: VAN-10
+given:
+  anna:   { is: person }
+  helper: { is: bot }
+  group:  { is: group }
+when:
+  - { by: helper, do: say, in: group, as: report, text: "Сборка 512 готова, тесты прошли, выкладываю на стенд" }
+  - { by: anna,   do: say, in: group, as: call, text: "Ванесса, какую сборку выкладывает бот?" }
+then:
+  report: { silent: true }
+  call:   { answered: true, says: ["512"] }
+proves:
+  "Ванесса молчит": report.silent

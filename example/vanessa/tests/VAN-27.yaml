@@ -1,0 +1,12 @@
+row: VAN-27
+given:
+  anna:  { is: person }
+  group: { is: group }
+when:
+  - { by: anna, do: say, in: group, as: command, text: "/status" }
+  - { by: anna, do: say, in: group, as: call, text: "Ванесса, сколько будет 17 умножить на 23?" }
+then:
+  command: { silent: true }
+  call:    { answered: true }
+proves:
+  "Ванесса команду не выполняет и молчит": command.silent

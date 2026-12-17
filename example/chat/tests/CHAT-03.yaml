@@ -1,0 +1,15 @@
+row: CHAT-03
+given:
+  anna:  { is: user }
+  boris: { is: user }
+  room:  { is: room, by: anna, with: [boris] }
+  hello: { is: message, by: boris, in: room }
+when:
+  - { by: anna,  do: block, who: boris }
+  - { by: boris, do: send, to: room, refused: blocked }
+then:
+  anna:  { sees: [room, hello] }
+  boris: { sees: [room, hello] }
+proves:
+  "Отказ `blocked`": when.2
+  "сообщения нет ни у кого, число непрочитанных прежнее": when.2

@@ -1,0 +1,16 @@
+row: SHOP-05
+given:
+  anna: { is: buyer, money: 100 }
+  tea:  { is: goods, by: anna, price: 30, left: 5 }
+  box:  { is: order, by: anna, of: tea }
+when:
+  - { by: anna, do: pay, what: box, then: { anna: { money: 70 }, tea: { left: 4 } } }
+  - { by: anna, do: cancel, what: box }
+then:
+  box:  { status: cancelled }
+  anna: { money: 100 }
+  tea:  { left: 5 }
+proves:
+  "Заказ отменён": box.status
+  "деньги вернулись на счёт": anna.money
+  "товар вернулся на склад": tea.left

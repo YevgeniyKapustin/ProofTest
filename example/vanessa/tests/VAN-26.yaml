@@ -1,0 +1,13 @@
+row: VAN-26
+given:
+  anna:  { is: person }
+  group: { is: group }
+  photo: { is: picture }
+when:
+  - { by: anna, do: say, in: group, as: posted, photo: photo, text: "вот фон для презентации" }
+  - { by: anna, do: say, in: group, as: again, text: "Ванесса, пришли ещё раз картинку, которую я кидала выше" }
+then:
+  posted: { silent: true }
+  again:  { answered: true, resent: true }
+proves:
+  "Ванесса присылает само фото": again.resent

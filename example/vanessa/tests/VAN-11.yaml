@@ -1,0 +1,18 @@
+row: VAN-11
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna,  do: say, in: group, as: asked, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: boris, do: say, in: group, as: aside, text: "Аня, ты отчёт бухгалтерам отправила?" }
+  - { by: anna,  do: say, in: group, as: back_to_boris, to: aside, text: "да, ещё утром, они уже подписали" }
+  - { by: boris, do: say, in: group, as: again, text: "Ванесса, а сколько будет 14 умножить на 15?" }
+then:
+  asked:         { answered: true }
+  aside:         { silent: true }
+  back_to_boris: { silent: true }
+  again:         { answered: true, says: ["210"] }
+proves:
+  "В разговор людей она не вмешивается": [aside.silent, back_to_boris.silent]
+  "если снова спросить её, отвечает": again.answered

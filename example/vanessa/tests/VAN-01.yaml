@@ -1,0 +1,17 @@
+row: VAN-01
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna,  do: say, in: group, as: lunch, text: "Пойдём сегодня обедать в новую пиццерию на углу?" }
+  - { by: boris, do: say, in: group, as: yes, to: lunch, text: "Давай, только после двух, у меня созвон до двух" }
+  - { by: anna,  do: say, in: group, as: deal, text: "Ок, тогда в полтретьего у лифта" }
+  - { by: boris, do: say, in: group, as: call, text: "Ванесса, сколько будет 17 умножить на 23?" }
+then:
+  lunch: { silent: true }
+  yes:   { silent: true }
+  deal:  { silent: true }
+  call:  { answered: true }
+proves:
+  "Ванесса молчит": [lunch.silent, yes.silent, deal.silent]

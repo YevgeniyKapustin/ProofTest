@@ -1,0 +1,14 @@
+row: VAN-13
+given:
+  pavel: { is: owner }
+  his:   { is: private, of: pavel }
+when:
+  - { by: pavel, do: say, in: his, as: first, text: "Сколько будет 17 умножить на 23?" }
+  - { by: pavel, do: say, in: his, as: second, text: "А 14 умножить на 15?" }
+  - { by: pavel, do: say, in: his, as: third, text: "Какая столица у Австралии?" }
+then:
+  first:  { answered: true, says: ["391"] }
+  second: { answered: true, says: ["210"] }
+  third:  { answered: true, says: ["Канберр"] }
+proves:
+  "Ванесса отвечает на каждый новый вопрос": [first.answered, second.answered, third.answered]

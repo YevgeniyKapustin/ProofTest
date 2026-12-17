@@ -1,0 +1,15 @@
+row: SHOP-01
+given:
+  anna: { is: buyer, money: 100 }
+  tea:  { is: goods, by: anna, price: 30, left: 5 }
+  box:  { is: order, by: anna, of: tea }
+when:
+  - { by: anna, do: pay, what: box }
+then:
+  box:  { status: paid }
+  anna: { money: 70 }
+  tea:  { left: 4 }
+proves:
+  "Заказ оплачен": box.status
+  "со счёта списана цена товара": anna.money
+  "на складе товара стало на один меньше": tea.left

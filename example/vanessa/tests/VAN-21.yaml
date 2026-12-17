@@ -1,0 +1,17 @@
+row: VAN-21
+given:
+  pavel:  { is: owner }
+  group:  { is: group }
+  wanted: { is: fact }
+  extra:  { is: fact }
+when:
+  - { by: pavel, do: say, in: group, as: second, text: "Ванесса, напомни здесь через минуту: позвонить по заказу {extra.word}" }
+  - { by: pavel, do: say, in: group, as: cancel, text: "Ванесса, отмени напоминание про {extra.word}" }
+  - { by: pavel, do: order, in: group, target: group, text: "Ванесса, напомни здесь через минуту: забрать посылку {wanted.word}" }
+then:
+  second: { answered: true }
+  cancel: { answered: true }
+  group:  { got: ["{wanted.word}"], missed: ["{extra.word}"] }
+proves:
+  "Ванесса сама пишет в чат, когда приходит время": group.got
+  "отменённое напоминание не приходит": group.missed

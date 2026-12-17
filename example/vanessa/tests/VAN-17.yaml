@@ -1,0 +1,15 @@
+row: VAN-17
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: boris, do: say, in: group, as: task, text: "на складе 17 коробок по 23 лампочки" }
+  - { by: boris, do: say, in: group, as: other, text: "а в офисе 14 столов по 15 ящиков" }
+  - { by: anna,  do: say, in: group, as: call, to: task, text: "Ванесса, сколько это всего?" }
+then:
+  task:  { silent: true }
+  other: { silent: true }
+  call:  { answered: true, says: ["391"], hides: ["210"] }
+proves:
+  "Ванесса отвечает по тому сообщению, на которое он ответил": call.says

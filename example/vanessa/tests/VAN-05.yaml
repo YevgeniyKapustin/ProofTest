@@ -1,0 +1,15 @@
+row: VAN-05
+given:
+  pavel:    { is: owner }
+  stranger: { is: person }
+  theirs:   { is: private, of: stranger }
+  his:      { is: private, of: pavel }
+when:
+  - { by: stranger, do: say, in: theirs, as: foreign, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: pavel,    do: say, in: his, as: own, text: "Сколько будет 17 умножить на 23?" }
+then:
+  foreign: { silent: true }
+  own:     { answered: true, says: ["391"] }
+proves:
+  "Постороннему она не отвечает": foreign.silent
+  "хозяину в личке отвечает": own.answered

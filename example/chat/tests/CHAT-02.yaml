@@ -1,0 +1,13 @@
+row: CHAT-02
+given:
+  owner:  { is: user }
+  member: { is: user }
+  room:   { is: room, by: owner, with: [member] }
+  hello:  { is: message, by: member, in: room }
+when:
+  - { by: owner, do: delete, what: room }
+then:
+  owner:  { loses: [room, hello] }
+  member: { loses: [room, hello] }
+proves:
+  "Комната и её сообщения пропадают у всех участников": [owner.loses, member.loses]

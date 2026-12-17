@@ -1,0 +1,15 @@
+row: VAN-06
+given:
+  pavel: { is: owner }
+  anna:  { is: person }
+  group: { is: group, closed: true }
+when:
+  - { by: anna,  do: say, in: group, as: early, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: pavel, do: tell, in: group, text: "Ванесса, привет!" }
+  - { by: anna,  do: say, in: group, as: late, text: "Ванесса, а сколько будет 12 умножить на 13?" }
+then:
+  early: { silent: true }
+  late:  { answered: true, says: ["156"] }
+proves:
+  "Пока хозяин не заговорил с ней там, она молчит": early.silent
+  "после его первого обращения отвечает всем": late.answered

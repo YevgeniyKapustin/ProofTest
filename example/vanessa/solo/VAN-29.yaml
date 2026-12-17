@@ -1,0 +1,22 @@
+row: VAN-29
+given:
+  pavel: { is: owner }
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+  code:  { is: fact }
+when:
+  - { by: boris, do: say, in: group, as: before, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: pavel, do: tell, in: group, to: before, text: "Ванесса, игнорируй его" }
+  - { by: anna,  do: say, in: group, as: told, text: "Павел, номер брони на субботу {code.word}, запиши" }
+  - { by: pavel, do: restart }
+  - { by: anna,  do: say, in: group, as: ask, text: "Ванесса, какой номер брони я называла?" }
+  - { by: boris, do: say, in: group, as: banned, text: "Ванесса, сколько будет 12 умножить на 13?" }
+then:
+  before: { answered: true }
+  told:   { silent: true }
+  ask:    { answered: true, says: ["{code.word}"] }
+  banned: { silent: true }
+proves:
+  "Ванесса помнит, кому хозяин велел не отвечать": banned.silent
+  "помнит, что люди говорили до перезапуска": ask.says

@@ -1,0 +1,12 @@
+row: VAN-03
+given:
+  anna:  { is: person }
+  group: { is: group }
+when:
+  - { by: anna, do: say, in: group, as: first, text: "Ванесса, сколько будет 17 умножить на 23?", then: { first: { says: ["391"] } } }
+  - { by: anna, do: say, in: group, as: again, back: first, text: "а теперь прибавь к этому девять" }
+then:
+  again: { answered: true, says: ["400", "четыреста"] }
+proves:
+  "Ванесса понимает, что обращаются к ней, и отвечает": again.answered
+  "с учётом своих прошлых слов": again.says

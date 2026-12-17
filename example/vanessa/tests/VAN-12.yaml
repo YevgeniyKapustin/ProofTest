@@ -1,0 +1,15 @@
+row: VAN-12
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna,  do: say, in: group, as: about, text: "Боря, вчера Ванесса в соседнем чате смешно пошутила про отпуск, видел?" }
+  - { by: boris, do: say, in: group, as: more, to: about, text: "ага, видел, Ванесса вчера вообще в ударе была" }
+  - { by: anna,  do: say, in: group, as: call, text: "Ванесса, сколько будет 17 умножить на 23?" }
+then:
+  about: { silent: true }
+  more:  { silent: true }
+  call:  { answered: true }
+proves:
+  "Ванесса молчит": [about.silent, more.silent]
