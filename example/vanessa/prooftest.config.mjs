@@ -1,7 +1,7 @@
 // Описание Ванессы - бота группового чата, который по умолчанию молчит. Плагин, Hermes и модель настоящие, Telegram поддельный.
 // Запуск - в README этого каталога.
 import { randomInt } from "node:crypto";
-import { defineProduct, loadRows } from "ulika";
+import { defineProduct, loadRows } from "prooftest";
 import { startHermes } from "./hermes.mjs";
 import { BOT, startTelegram } from "./telegram.mjs";
 

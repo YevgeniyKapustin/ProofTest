@@ -1,6 +1,6 @@
 // Описание продукта «чат»: словарь языка и то, как каждое слово выполняется по HTTP.
-// Посмотреть, как тесты ловят баг: CHAT_BUGS=feed-open-removed npx ulika run --config example/chat/ulika.config.mjs
-import { defineProduct, httpRequest, loadRows } from "ulika";
+// Посмотреть, как тесты ловят баг: CHAT_BUGS=feed-open-removed npx prooftest run --config example/chat/prooftest.config.mjs
+import { defineProduct, httpRequest, loadRows } from "prooftest";
 import { startChat } from "./server.mjs";
 
 const holds = (body, message) => Boolean(body?.messages.some((one) => one.text.includes(message.marker)));

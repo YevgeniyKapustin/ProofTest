@@ -1,6 +1,6 @@
-# ulika
+# prooftest
 
-Язык поведенческих тестов для интеграционных проверок. Тест - это анкета на YAML: кто участвует, что делают, что после этого верно. Главное правило: **на каждую фразу требования тест предъявляет улику**. Нет улики - тест отклонён ещё до запуска.
+Язык поведенческих тестов для интеграционных проверок. Тест - это анкета на YAML: кто участвует, что делают, что после этого верно. Главное правило: **на каждую фразу требования тест предъявляет доказательство**. Нет доказательства - тест отклонён ещё до запуска.
 
 ```yaml
 row: SHOP-03            # требование: «Деньги списаны один раз; товара на складе меньше только на один»
@@ -37,8 +37,8 @@ proves:
 npm install
 npm run example                                              # чат с пятью требованиями
 CHAT_BUGS=feed-open-removed npm run example                  # тот же чат с ошибкой: тест её находит
-node src/cli.mjs words --config example/shop/ulika.config.mjs        # словарь продукта
-node src/cli.mjs new SHOP-02 --config example/shop/ulika.config.mjs  # бланк теста для требования
+node src/cli.mjs words --config example/shop/prooftest.config.mjs        # словарь продукта
+node src/cli.mjs new SHOP-02 --config example/shop/prooftest.config.mjs  # бланк теста для требования
 npm test
 ```
 
@@ -59,8 +59,8 @@ npm test
 
 Опишите его через `defineProduct`: требования (`rows`), запрос к продукту (`request`), виды вещей (`kinds`) и действия (`actions`). Образцы:
 
-- [`example/chat`](example/chat/ulika.config.mjs) - сервис по HTTP: кто что видит;
-- [`example/shop`](example/shop/ulika.config.mjs) - без HTTP: деньги и остатки;
+- [`example/chat`](example/chat/prooftest.config.mjs) - сервис по HTTP: кто что видит;
+- [`example/shop`](example/shop/prooftest.config.mjs) - без HTTP: деньги и остатки;
 - [`example/vanessa`](example/vanessa/README.md) - бот с живой моделью внутри настоящего Hermes.
 
 ## Когда он не нужен

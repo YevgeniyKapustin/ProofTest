@@ -34,7 +34,7 @@ export async function startHermes({ base, owners, ownerName, nickname, groups, a
   const hermes = need("HERMES_PYTHON", "python из окружения Hermes");
   const plugin = need("VANESSA_PLUGIN", "каталог hermes_plugin");
   need("OPENROUTER_API_KEY", "ключ модели");
-  const home = mkdtempSync(join(tmpdir(), "ulika-vanessa-"));
+  const home = mkdtempSync(join(tmpdir(), "prooftest-vanessa-"));
   mkdirSync(join(home, "plugins"), { recursive: true });
   cpSync(plugin, join(home, "plugins", "vanessa"), { recursive: true, filter: (path) => !path.includes("__pycache__") });
   writeFileSync(join(home, "config.yaml"), config({ base, groups, agentGroups, nickname, model: process.env.VANESSA_MODEL ?? "deepseek/deepseek-v4.1-flash", ownerName }));
@@ -55,7 +55,7 @@ export async function startHermes({ base, owners, ownerName, nickname, groups, a
   };
   const close = async () => {
     stop();
-    if (process.env.ULIKA_KEEP) return console.error(`дом Hermes: ${home}`);
+    if (process.env.PROOFTEST_KEEP) return console.error(`дом Hermes: ${home}`);
     await wait(1000);
     return rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   };

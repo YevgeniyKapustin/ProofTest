@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BUGS as CHAT_BUGS } from "../example/chat/server.mjs";
-import { chat } from "../example/chat/ulika.config.mjs";
+import { chat } from "../example/chat/prooftest.config.mjs";
 import { BUGS as SHOP_BUGS } from "../example/shop/shop.mjs";
-import { shop } from "../example/shop/ulika.config.mjs";
+import { shop } from "../example/shop/prooftest.config.mjs";
 import { prove } from "../src/prove.mjs";
 import { once, quick, testsOf } from "./helpers.mjs";
 

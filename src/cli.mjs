@@ -9,7 +9,7 @@ import { prove } from "./prove.mjs";
 import { run } from "./run.mjs";
 import { words } from "./words.mjs";
 
-const HELP = `ulika <команда> [файлы] [--config ulika.config.mjs]
+const HELP = `prooftest <команда> [файлы] [--config prooftest.config.mjs]
 
   words [слово]     словарь продукта: что можно написать в тесте
   new <строка>      бланк теста для строки поведения
@@ -21,7 +21,7 @@ const HELP = `ulika <команда> [файлы] [--config ulika.config.mjs]
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { config: { type: "string", default: "ulika.config.mjs" }, jobs: { type: "string", default: "4" }, times: { type: "string", default: "1" }, json: { type: "boolean" }, help: { type: "boolean" } },
+  options: { config: { type: "string", default: "prooftest.config.mjs" }, jobs: { type: "string", default: "4" }, times: { type: "string", default: "1" }, json: { type: "boolean" }, help: { type: "boolean" } },
 });
 const [command, ...rest] = positionals;
 const RED = ["упало", "отклонён"];

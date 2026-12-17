@@ -70,7 +70,7 @@ function refusal({ fail }, at, step, action) {
     return;
   }
   const codes = action.refusals ?? [];
-  if (!codes.includes(step.refused)) fail(`${at}.refused`, `у действия ${step.do} нет отказа «${step.refused}»`, `${hint(step.refused, codes)} Все отказы действия: ulika words ${step.do}`);
+  if (!codes.includes(step.refused)) fail(`${at}.refused`, `у действия ${step.do} нет отказа «${step.refused}»`, `${hint(step.refused, codes)} Все отказы действия: prooftest words ${step.do}`);
 }
 
 function then(c, where, wants) {

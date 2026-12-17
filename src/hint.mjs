@@ -17,5 +17,5 @@ export function hint(word, known) {
   const list = [...known];
   const [near] = list.map((item) => [distance(String(word), item), item]).sort((a, b) => a[0] - b[0]);
   if (near && near[0] <= Math.max(2, String(word).length / 3)) return `может быть, «${near[1]}»?`;
-  return list.length <= 14 ? `есть: ${list.join(", ") || "ничего"}` : "такого нет, весь словарь: ulika words";
+  return list.length <= 14 ? `есть: ${list.join(", ") || "ничего"}` : "такого нет, весь словарь: prooftest words";
 }

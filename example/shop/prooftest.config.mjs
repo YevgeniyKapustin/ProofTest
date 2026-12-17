@@ -1,5 +1,5 @@
 // Описание продукта «магазин»: тот же язык, но без HTTP, и проверяет он не видимость, а значения.
-import { defineProduct, loadRows } from "ulika";
+import { defineProduct, loadRows } from "prooftest";
 import { Shop, ShopError } from "./shop.mjs";
 
 // Чтения магазина по адресу, остальное - вызовы методов по имени.
