@@ -40,6 +40,8 @@ export function defineProduct(product) {
   for (const [rule, broken] of Object.entries(product.always ?? {})) need(typeof broken === "function", `always.«${rule}»: нужна функция (ctx) => null или что не так`);
   for (const [title, group] of Object.entries(product.outcomes ?? {})) need((Array.isArray(group.all) || typeof group.all === "function") && typeof group.of === "function", `outcomes.«${title}»: нужны all (все исходы) и of (исход из записи прогона)`);
   for (const [name, why] of Object.entries(product.accepted ?? {})) need(String(why ?? "").length >= 15, `accepted.«${name}»: напиши причину, почему это не проверяют`);
+  for (const [what, why] of Object.entries(product.differs ?? {})) need(String(why ?? "").length >= 15, `differs.«${what}»: напиши, чего из-за этого отличия тесты не заметят`);
+  for (const [name, action] of Object.entries(actions)) need(!action.happened || typeof action.happened === "function", `actions.${name}.happened: нужна функция (шаг, ctx) => null или почему условия не было`);
   need(typeof product.request === "function", "request: нет функции, которая обращается к продукту");
   need(Object.values(kinds).some((kind) => kind.actor), "kinds: нет участника (actor: true)");
   for (const [name, kind] of Object.entries(kinds)) {

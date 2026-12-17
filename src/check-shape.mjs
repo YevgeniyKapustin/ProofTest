@@ -6,7 +6,7 @@ export const BLANK = "???";
 export const SIGHT = ["sees", "loses", "never"];
 const SECTIONS = ["row", "given", "when", "then", "proves"];
 const OPTIONAL = ["variant", "gap"];
-const STEP = ["by", "do", "as", "refused", "hides", "then"];
+const STEP = ["by", "do", "as", "refused", "hides", "then", "meanwhile"];
 const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 export const listOf = (value) => (Array.isArray(value) ? value : []);
 
@@ -47,6 +47,7 @@ function when(c) {
     fields(c, at, action.params ?? {}, step, STEP);
     param(c, `${at}.by`, actorType(product), step.by);
     refusal(c, at, step, action);
+    if (step.meanwhile !== undefined) meanwhile(c, `${at}.meanwhile`, step, i);
     if (step.as) {
       if (names.has(step.as)) fail(`${at}.as`, `имя «${step.as}» уже занято`, "возьми другое");
       if (!action.makes) fail(`${at}.as`, `действие ${step.do} ничего не создаёт`, "убери as");
@@ -54,6 +55,21 @@ function when(c) {
     } else if (action.makes && !step.refused) fail(at, `результат действия ${step.do} никто не проверяет`, "дай имя через as и укажи его в then");
     if (step.then !== undefined) midway(c, `${at}.then`, step);
   }
+}
+
+// Одновременные шаги: meanwhile стоит у каждого, кроме первого.
+function meanwhile(c, at, step, i) {
+  const before = c.test.when[i - 1];
+  param(c, at, "flag", step.meanwhile);
+  if (!before) return c.fail(at, "первому шагу не с чем идти одновременно", "поставь meanwhile у следующего шага");
+  if (before.then) c.fail(`when[${i}].then`, "следующий шаг идёт одновременно с этим, проверять посередине нечего", "перенеси then в последний из одновременных шагов или в общий then");
+  if (step.refused || before.refused) c.fail(at, "отказ среди одновременных шагов: кому откажут, заранее неизвестно", "убери refused и проверь в then, чем всё кончилось");
+  // Имя, которое ещё создаётся, соседу не передать.
+  const fresh = [];
+  for (let k = i - 1; k >= 0; k -= 1) { if (c.test.when[k].as) fresh.push(c.test.when[k].as); if (!c.test.when[k].meanwhile) break; }
+  const params = Object.keys(c.product.actions[step.do].params ?? {});
+  for (const name of fresh) if (params.some((key) => [step[key]].flat().some((value) => value === name || (typeof value === "string" && value.includes(`{${name}.`))))) c.fail(at, `«${name}» ещё создаётся одновременно с этим шагом`, "возьми то, что создано раньше, или убери meanwhile");
+  return null;
 }
 
 // then у шага: что обязано быть верно сразу после него, пока следующие шаги этого не изменили.

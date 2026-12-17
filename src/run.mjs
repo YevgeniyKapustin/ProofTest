@@ -6,22 +6,25 @@ import { check } from "./check.mjs";
 import { createContext, red, refusalForm, stop, together, Verdict } from "./context.mjs";
 import { baseType, isVisible } from "./product.mjs";
 
-export async function run(source, product, { world, skip = null } = {}) {
+// skip - номера шагов, которые не выполнять (см. prove.mjs).
+export async function run(source, product, { world, skip = new Set() } = {}) {
   const { errors, notes, test } = check(source, product);
   if (errors.length) return { verdict: "отклонён", reason: `${errors[0].at}: ${errors[0].problem}`, errors, notes, left: [], evidence: [] };
   const ctx = createContext(product, world);
-  const env = { product, test, ctx, skip, ever: new Set(), refused: [], gaps: [], phase: "given" };
+  const env = { product, test, ctx, skip, ever: new Set(), refused: [], done: [], gaps: [], phase: "given" };
   let result;
   try {
     await prepare(env);
     env.phase = "when";
-    for (const [i, step] of test.when.entries()) {
-      await act(env, step, i);
-      await always(env, `шаг ${i + 1} (${step.by}: ${step.do})`);
+    for (const group of groups(test.when)) {
+      await (group.length > 1 ? race(env, group) : act(env, group[0]));
+      const { step, i } = group.at(-1);
+      await always(env, title(step, i));
       // После последнего шага всё то же читает judge.
       if (i < test.when.length - 1) await observe(env);
     }
     await judge(env);
+    await happened(env);
     result = env.gaps.length ? { verdict: "не проверено", reason: env.gaps.join("; ") } : { verdict: "прошло" };
   } catch (error) {
     result = failure(env, error);
@@ -102,26 +105,56 @@ async function arrive({ product, ctx }, item) {
 }
 
 // ---------- when ----------
-async function act(env, step, i) {
+const title = (step, i) => `шаг ${i + 1} (${step.by}: ${step.do})`;
+
+// Шаг с meanwhile идёт одновременно с предыдущим.
+export function groups(when) {
+  const list = [];
+  for (const [i, step] of when.entries()) if (step.meanwhile) list.at(-1).push({ step, i }); else list.push([{ step, i }]);
+  return list;
+}
+
+// Следующий шаг начинаем, когда предыдущий уже идёт. Успел закончиться - одновременности не было, и тест о ней ничего не говорит.
+async function race(env, group) {
+  const running = [];
+  for (const { step, i } of group) {
+    const late = running.find((one) => one.over);
+    if (late && !env.skip.size) {
+      await together(running, (one) => one.work);
+      stop("не проверено", `${title(step, i)}: ${late.at} закончился раньше, одновременно не вышло`);
+    }
+    const one = { at: title(step, i), over: false };
+    const going = new Promise((go) => { one.work = act(env, { step, i, go }).finally(() => { one.over = true; go(); }); });
+    one.work.catch(() => {}); // Ошибку покажет общее ожидание ниже.
+    running.push(one);
+    await going;
+  }
+  await together(running, (one) => one.work);
+}
+
+async function act(env, { step, i, go = null }) {
   const { product, ctx } = env;
   const action = product.actions[step.do];
-  const at = `шаг ${i + 1} (${step.by}: ${step.do})`;
-  const live = { ...resolve(env, action.params, step), do: step.do, by: ctx.items.get(step.by) };
+  const at = title(step, i);
+  const live = { ...resolve(env, action.params, step), do: step.do, by: ctx.items.get(step.by), going: go ?? (() => {}), meanwhile: go !== null };
   if (action.makes) live.made = draft(env, action.makes.kind, step.as ?? "отклонённое", { by: live.by, in: live[action.makes.in] });
   if (step.refused) return refuse(env, action, live, step, at);
   // Проверка самого теста: продукт «ответил готово», но ничего не сделал (см. prove.mjs).
-  if (env.skip !== i) await perform(env, action, live, at);
+  if (!env.skip.has(i)) await perform(env, action, live, at);
   if (live.made) {
     ctx.items.set(step.as, live.made);
     await arrive(env, live.made);
   }
   remember(action, live);
+  if (!env.skip.has(i)) env.done.push({ at, action, live });
   if (step.then) await confirm(env, step.then, `${at}, `);
 }
 
 async function perform({ ctx }, action, live, at) {
   if (action.run) return action.run(live, ctx, at);
-  const response = await ctx.call(live.by, action.request(live, ctx));
+  const sent = ctx.call(live.by, action.request(live, ctx));
+  live.going?.();
+  const response = await sent;
   const right = action.ok ? response.status === action.ok : response.status >= 200 && response.status < 300;
   if (!right) red(`${at}: ответ ${response.status} ${ctx.code(response) ?? ""}, ожидался ${action.ok ?? "успех"}`);
   return action.done?.(response, live, ctx, at);
@@ -237,7 +270,15 @@ async function expectation(env, item, rule, raw, at) {
   }
 }
 
-/// Правила продукта, верные после любого шага любого теста.
+// Действие, которое создаёт условие, само говорит, создалось ли оно. Без условия зелёный тест ничего не доказывает.
+async function happened({ ctx, done, gaps }) {
+  for (const { at, action, live } of done) {
+    const wrong = await action.happened?.(live, ctx);
+    if (wrong) gaps.push(`${at}: ${wrong}`);
+  }
+}
+
+// Правила продукта, верные после любого шага любого теста.
 async function always({ product, ctx }, at) {
   for (const [rule, broken] of Object.entries(product.always ?? {})) {
     const wrong = await broken(ctx);

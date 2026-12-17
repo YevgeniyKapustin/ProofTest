@@ -1,4 +1,5 @@
 // Порог. Модель отвечает по-разному, поэтому один прогон ничего не доказывает: need «2 из 3» повторяет тест и даёт один итог.
+// Порог решает, останавливать ли выпуск. Само падение он не прячет: для этого есть итог «нестабильно».
 import { needOf } from "./product.mjs";
 import { run } from "./run.mjs";
 
@@ -20,8 +21,8 @@ export async function repeat(source, product, options, attempt = () => run(sourc
 // Красный - когда падений столько, что порог уже не взять. Если не хватило из-за стенда, о продукте это ничего не говорит.
 function verdictOf(tries, count, { need, of }) {
   const bad = tries.find((one) => one.verdict === "упало");
-  const base = count("прошло") >= need ? tries.find((one) => one.verdict === "прошло") : of - count("упало") < need ? bad : tries.find((one) => !["прошло", "упало"].includes(one.verdict));
+  const enough = count("прошло") >= need;
+  const base = enough ? (bad ?? tries.find((one) => one.verdict === "прошло")) : of - count("упало") < need ? bad : tries.find((one) => !["прошло", "упало"].includes(one.verdict));
   const score = `прошло ${count("прошло")} из ${tries.length}, нужно ${need} из ${of}`;
-  const notes = base.verdict === "прошло" && bad ? [...base.notes, `бывает и падение: ${bad.reason}`] : base.notes;
-  return { ...base, score, notes, ...(base.reason ? { reason: `${base.reason} (${score})` } : {}), tries: tries.map(({ verdict, reason, evidence }) => ({ verdict, reason, evidence })) };
+  return { ...base, ...(enough && bad ? { verdict: "нестабильно" } : {}), score, ...(base.reason ? { reason: `${base.reason} (${score})` } : {}), tries: tries.map(({ verdict, reason, evidence }) => ({ verdict, reason, evidence })) };
 }

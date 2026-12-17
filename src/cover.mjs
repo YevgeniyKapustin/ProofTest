@@ -13,6 +13,7 @@ export function cover(product, sources, results = null) {
     // Причина пережила своё молчание: это уже проверяют, или такого больше нет.
     stale: Object.keys(accepted).filter((one) => !open.includes(one) && (results || !isOutcome(product, one))),
     gaps: tests.flatMap((test) => Object.entries(test.gap ?? {}).map(([text, why]) => `${test.row}: «${text}» - ${why}`)),
+    differs: Object.entries(product.differs ?? {}).map(([what, why]) => `${what} - ${why}`),
     unlisted: results ? unlisted(product, results) : [],
   };
 }

@@ -1,6 +1,6 @@
 // Учебный продукт без HTTP: обычный класс. Языку всё равно, как к продукту обращаются.
 export const BUGS = [
-  "pay-noop", "pay-takes-nothing", "pay-keeps-stock", "pay-wrong-price", "pay-twice", "pay-others-order",
+  "pay-noop", "pay-takes-nothing", "pay-keeps-stock", "pay-wrong-price", "pay-twice", "pay-race", "pay-others-order",
   "refused-takes-money", "refused-takes-stock", "refused-marks-paid", "refused-wrong-code", "foreign-order-in-list", "foreign-order-opens", "cancel-noop", "cancel-keeps-money",
 ];
 
@@ -35,10 +35,12 @@ export class Shop {
     return order;
   }
 
-  pay(client, id) {
+  async pay(client, id) {
     const order = this.#own(client, id, "pay-others-order");
     const goods = this.#goods.get(order.goods);
     if (order.status === "paid" && !this.#has("pay-twice")) return { status: "paid" };
+    // Пока проверка ждёт, второе нажатие тоже видит неоплаченный заказ.
+    if (this.#has("pay-race")) await new Promise((done) => setTimeout(done, 5));
     if (this.#has("pay-noop")) return { status: "paid" };
     if (this.#money.get(client) < goods.price) {
       if (this.#has("refused-takes-money")) this.#money.set(client, 0);

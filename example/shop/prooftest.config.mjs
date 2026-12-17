@@ -12,7 +12,7 @@ export const shop = ({ bugs = [] } = {}) => defineProduct({
   async request(actor, { method, path, body }, world) {
     const [what, id] = path.split("/");
     try {
-      return { status: 200, body: method === "GET" ? READS[what](world, actor.id, id) : world[method](...(body ?? [actor.id, id])) };
+      return { status: 200, body: method === "GET" ? READS[what](world, actor.id, id) : await world[method](...(body ?? [actor.id, id])) };
     } catch (error) {
       if (error instanceof ShopError) return { status: 400, body: { code: error.code } };
       throw error;

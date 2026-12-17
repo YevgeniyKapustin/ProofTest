@@ -19,7 +19,8 @@ const HELP = `prooftest <команда> [файлы] [--config prooftest.config
   cover [прогоны]   чего тесты не проверяют; прогоны - файлы, которые напечатал run --json
   prove [файлы]     по очереди не выполнять каждое действие: тест обязан покраснеть
 
-Код выхода: 0 - всё прошло, 1 - есть «упало», «отклонён» или слепой тест, 2 - продукт проверить не удалось.`;
+Код выхода: 0 - всё прошло, 1 - есть «упало», «отклонён» или слепой тест, 2 - продукт проверить не удалось.
+«Нестабильно» (порог взят, но бывает и падение) код не меняет.`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -27,6 +28,7 @@ const { values, positionals } = parseArgs({
 });
 const [command, ...rest] = positionals;
 const RED = ["упало", "отклонён"];
+const GREEN = ["прошло", "нестабильно"];
 
 async function load() {
   const path = resolve(values.config);
@@ -67,8 +69,8 @@ const commands = {
     const rejected = (file) => { const { errors } = checked(file, product); return errors.length ? { verdict: "отклонён", errors } : null; };
     let results;
     try { results = await suite(files, product, { world, jobs: Number(values.jobs), rejected, done: values.json ? undefined : print }); } finally { await product.close?.(world); }
-    if (values.json) console.log(JSON.stringify(results, null, 2));
-    process.exitCode = results.some((one) => RED.includes(one.verdict)) ? 1 : results.some((one) => one.verdict !== "прошло") ? 2 : 0;
+    console.log(values.json ? JSON.stringify(results, null, 2) : total(results));
+    process.exitCode = results.some((one) => RED.includes(one.verdict)) ? 1 : results.every((one) => GREEN.includes(one.verdict)) ? 0 : 2;
   },
   cover: ({ product, dir }) => {
     const results = rest.length ? rest.flatMap((file) => JSON.parse(readFileSync(file, "utf8"))) : null;
@@ -79,6 +81,7 @@ const commands = {
       console.log(`${missing.length ? "✗" : "✓"} ${title}: проверено ${all - missing.length - accepted.length} из ${all}${accepted.length ? `, с причиной ${accepted.length}` : ""}`);
       for (const one of missing) console.log(`    ${one}`);
     }
+    list("чем стенд отличается от настоящего (differs)", report.differs);
     list("пробелы в тестах (gap)", report.gaps);
     list("есть в прогоне, но нет в outcomes: список отстал от продукта", report.unlisted);
     list("accepted устарел: это уже проверяют или такого нет", report.stale);
@@ -99,7 +102,8 @@ function print(result) {
   console.log(`${mark(result.verdict)} ${result.verdict.padEnd(15)} ${result.test}  ${(result.ms / 1000).toFixed(1)} с${score}${result.reason ? `\n    ${result.reason}` : ""}`);
   explain(result);
 }
-const mark = (verdict) => (verdict === "прошло" ? "✓" : RED.includes(verdict) ? "✗" : "?");
+const mark = (verdict) => (verdict === "прошло" ? "✓" : verdict === "нестабильно" ? "~" : RED.includes(verdict) ? "✗" : "?");
+const total = (results) => `\nитого: ${Object.entries(Object.groupBy(results, (one) => one.verdict)).map(([verdict, list]) => `${verdict} ${list.length}`).join(", ")}`;
 
 if (!commands[command] || values.help) {
   console.log(HELP);

@@ -72,3 +72,7 @@ function shopKinds() {
   const { secret, ...kinds } = shop().kinds;
   return kinds;
 }
+
+test("отличия стенда от настоящего названы вместе с непроверенным", () => {
+  assert.deepEqual(cover({ ...chat(), differs: { "оплата ненастоящая": "отказ банка тесты не увидят" } }, all).differs, ["оплата ненастоящая - отказ банка тесты не увидят"]);
+});

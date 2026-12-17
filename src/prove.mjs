@@ -1,20 +1,24 @@
 // Может ли тест покраснеть: по очереди не выполняем каждое действие, будто продукт ответил «готово» и ничего не сделал.
-// Тест обязан это заметить. Создание проверяет сам исполнитель (новое обязано дойти до всех), отказы и повторы - тоже.
+// Тест обязан это заметить. Создание проверяет сам исполнитель (новое обязано дойти до всех), отказы, повторы и условия (happened) - тоже.
 import { check } from "./check.mjs";
-import { run } from "./run.mjs";
+import { groups, run } from "./run.mjs";
 
 export async function prove(source, product, open) {
   const attempt = async (skip) => {
     const world = await open();
     try { return await run(source, product, { world, skip }); } finally { await product.close?.(world); }
   };
-  const base = await attempt(null);
+  const base = await attempt(new Set());
   if (base.verdict !== "прошло") return { proven: false, blind: [`сначала тест должен пройти, а сейчас «${base.verdict}»: ${base.reason}`], base };
   const blind = [];
-  for (const [i, step] of check(source, product).test.when.entries()) {
+  const { when } = check(source, product).test;
+  for (const [i, step] of when.entries()) {
     const action = product.actions[step.do];
-    if (step.refused || action.makes || action.checks) continue;
-    const { verdict } = await attempt(i);
+    // Два одинаковых действия разом и должны дать одно последствие, поэтому не выполняем сразу оба.
+    const twins = groups(when).find((group) => group.some((one) => one.i === i)).filter((one) => one.step.do === step.do).map((one) => one.i);
+    if (twins[0] !== i) continue;
+    if (step.refused || action.makes || action.checks || action.happened) continue;
+    const { verdict } = await attempt(new Set(twins));
     if (verdict !== "упало") blind.push(`шаг ${i + 1} (${step.do}): продукт его не выполнил, а тест ответил «${verdict}». Проверь его последствие сразу: добавь шагу then`);
   }
   return { proven: !blind.length, blind, base };

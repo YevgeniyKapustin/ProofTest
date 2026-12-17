@@ -11,7 +11,7 @@ const ROWS = {
   "B-2": { when: "Бота не спрашивают", then: "Бот молчит", from: "проба" },
 };
 // replies: что бот ответит на каждый следующий вопрос; null - молчит, Error - стенд не отвечает.
-function bot(replies, { need, rows = ROWS, always, log = [] } = {}) {
+function bot(replies, { need, rows = ROWS, always, log = [], happened } = {}) {
   let active = 0;
   const speak = async (text) => {
     log.push({ text, others: active });
@@ -26,7 +26,7 @@ function bot(replies, { need, rows = ROWS, always, log = [] } = {}) {
     rows, need, always, timing: { pollMs: 1, seenMs: 20 }, request: (_, { body }) => speak(body),
     kinds: {
       person: { actor: true, create: () => {} },
-      answer: { expects: {
+      answer: { fields: ["reply"], expects: {
         given: { type: "flag", once: true, judge: (_, one) => (one.reply ? null : "бот промолчал") },
         says: { type: "text", once: true, judge: (want, one) => (one.reply === want ? null : `бот ответил «${one.reply}»`) },
         silent: { type: "flag", negative: true, against: ["given", "says"], once: true, judge: (_, one) => (one.reply ? `бот ответил «${one.reply}»` : null) },
@@ -34,6 +34,8 @@ function bot(replies, { need, rows = ROWS, always, log = [] } = {}) {
     },
     actions: {
       ask: { params: { text: "text" }, makes: { kind: "answer" }, request: ({ text }) => ["POST", "ask", text], done: ({ body }, { made }) => { made.reply = body.reply; } },
+      // Долгое действие без запроса: о том, что оно уже идёт, говорит само.
+      chat: { params: { text: "text", quiet: "flag?" }, makes: { kind: "answer" }, happened, run: async ({ text, quiet, made, going }) => { if (!quiet) setTimeout(going, 2); made.reply = (await speak(text)).body.reply; } },
       reboot: { alone: true, shows: { step: ["ask"] }, request: () => ["POST", "reboot", "reboot"] },
     },
   });
@@ -44,7 +46,7 @@ const network = () => Object.assign(new Error("fetch failed"), { cause: { code: 
 const CASES = [
   ["порога нет - одна попытка", ["да"], undefined, "прошло", 1],
   ["два удачных подряд - третья попытка не нужна", ["да"], "2 из 3", "прошло", 2],
-  ["одно падение из трёх прощаем", ["да", null, "да"], "2 из 3", "прошло", 3],
+  ["одно падение из трёх порог прощает, но не прячет", ["да", null, "да"], "2 из 3", "нестабильно", 3],
   ["два падения - дальше не пробуем", [null], "2 из 3", "упало", 2],
   ["всегда означает всегда", ["да", "да", null], "3 из 3", "упало", 3],
   ["стенд съел попытки: о продукте это не говорит", ["да", network(), null], "2 из 3", "стенд", 3],
@@ -57,10 +59,10 @@ for (const [name, replies, need, verdict, tries] of CASES)
     assert.equal(log.length, tries);
   });
 
-test("порог: о редком падении сказано, даже когда тест прошёл", async () => {
-  const { score, notes } = await repeat(source(), bot(["да", null, "да"], { need: "2 из 3" }), {});
+test("нестабильно: сказано, что именно упало", async () => {
+  const { score, reason } = await repeat(source(), bot(["да", null, "да"], { need: "2 из 3" }), {});
   assert.equal(score, "прошло 2 из 3, нужно 2 из 3");
-  assert.match(notes.join(), /бывает и падение.*промолчал/u);
+  assert.match(reason, /промолчал/u);
 });
 
 test("порог у строки важнее порога продукта", async () => {
@@ -111,4 +113,44 @@ test("правило для любого ответа замечает то, о 
   assert.equal(result.verdict, "упало");
   assert.match(result.reason, /служебные пометки не уходят в чат.*\[next\]/u);
   assert.equal((await repeat(source(), bot(["да"], { always }), {})).verdict, "прошло");
+});
+
+// Два шага, второй идёт вместе с первым.
+const pair = (first = "do: ask", second = "do: ask", rest = "") => source({
+  when: `  - { by: anna, ${first}, as: one, text: "раз" }\n  - { by: anna, ${second}, as: two, text: "два", meanwhile: true }${rest}`,
+  then: "  one: { given: true }\n  two: { given: true }",
+});
+test("одновременные шаги правда идут разом, а следующий ждёт обоих", async () => {
+  for (const how of ["do: ask", "do: chat"]) {
+    const log = [];
+    const result = await repeat(pair(how, how, '\n  - { by: anna, do: ask, as: three, text: "три" }').replace("then:\n", "then:\n  three: { given: true }\n"), bot(["да"], { log }), {});
+    assert.equal(result.verdict, "прошло", result.reason);
+    assert.deepEqual(log.map((one) => [one.text, one.others]), [["раз", 0], ["два", 1], ["три", 0]], how);
+  }
+});
+test("первый шаг закончился раньше: одновременности не было, тест этого не скрывает", async () => {
+  const result = await repeat(pair("do: chat, quiet: true"), bot(["да"]), {});
+  assert.equal(result.verdict, "не проверено");
+  assert.match(result.reason, /шаг 1 .*закончился раньше/u);
+});
+test("ошибка в одном из одновременных шагов видна", async () => {
+  const { verdict } = await repeat(pair(), bot(["да", network()]), {});
+  assert.equal(verdict, "стенд");
+});
+test("одновременные шаги, которые ничего не докажут, отклонены", () => {
+  const problem = (text) => check(text, bot(["да"])).errors[0]?.problem;
+  assert.equal(problem(pair()), undefined);
+  assert.match(problem(source({ when: '  - { by: anna, do: ask, as: one, text: "раз", meanwhile: true }' })), /не с чем/u);
+  assert.match(problem(pair("do: ask, then: { one: { given: true } }")), /посередине/u);
+  assert.match(problem(pair().replace('"два"', '"{one.reply}"')), /ещё создаётся/u);
+  assert.match(problem(pair().replace("meanwhile: true", "meanwhile: да")), /только true/u);
+});
+
+test("условие теста не создалось - это «не проверено», а не «прошло»", async () => {
+  const chat = source({ when: '  - { by: anna, do: chat, as: one, text: "раз" }' });
+  const result = await repeat(chat, bot(["да"], { happened: () => "сбоя не было" }), {});
+  assert.equal(result.verdict, "не проверено");
+  assert.match(result.reason, /шаг 1 .*сбоя не было/u);
+  assert.equal((await repeat(chat, bot(["да"], { happened: () => null }), {})).verdict, "прошло");
+  assert.equal((await repeat(chat, bot([null], { happened: () => "сбоя не было" }), {})).verdict, "упало", "настоящее падение важнее");
 });
