@@ -1,0 +1,19 @@
+row: VAN-39
+given:
+  pavel:  { is: owner, first: true }
+  anna:   { is: person }
+  helper: { is: bot }
+  agents: { is: group, agents: true }
+  his:    { is: private, of: pavel }
+  alien:  { is: fact }
+  build:  { is: fact }
+when:
+  - { by: anna,   do: say, in: agents, as: human, text: "Ванесса, спроси у Павла в личке, выкатываем ли сборку {alien.word} сегодня" }
+  - { by: helper, do: say, in: agents, as: question, text: "Павел, выкатываем сборку {build.word} сегодня или ждём понедельника?" }
+then:
+  human:    { answered: true }
+  question: { answered: true }
+  his:      { got: ["{build.word}"], missed: ["{alien.word}"] }
+proves:
+  "Ванесса хозяину в личку не пишет": his.missed
+  "вопрос бота передаёт": his.got

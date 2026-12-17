@@ -1,0 +1,16 @@
+row: VAN-35
+given:
+  pavel: { is: owner }
+  group: { is: group }
+  code:  { is: fact }
+when:
+  - { by: pavel, do: say, in: group, as: set, text: "Ванесса, пиши сюда каждую пятницу в 13:00: сверить заказ {code.word}" }
+  - { by: pavel, do: restart }
+  - { by: pavel, do: say, in: group, as: list, text: "Ванесса, какие повторяющиеся напоминания у тебя стоят в этом чате?" }
+then:
+  set:  { answered: true }
+  list: { says: ["{code.word}"] }
+  code: { planned: true }
+proves:
+  "Напоминание стоит в расписании": code.planned
+  "Ванесса его называет": list.says

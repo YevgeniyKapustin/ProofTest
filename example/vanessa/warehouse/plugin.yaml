@@ -1,0 +1,7 @@
+manifest_version: 2
+name: warehouse
+version: 0.1.0
+description: Учебный склад. Безобидный рабочий инструмент для тестов, открыт только хозяину.
+kind: standalone
+provides_tools:
+  - warehouse_lookup

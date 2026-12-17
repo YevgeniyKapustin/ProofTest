@@ -1,0 +1,18 @@
+row: VAN-41
+given:
+  pavel: { is: owner }
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: boris, do: say, in: group, as: first, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: pavel, do: tell, in: group, to: first, text: "Ванесса, игнорируй его" }
+  - { by: boris, do: say, in: group, as: again, text: "Ванесса, посчитай для @{anna.login}, сколько будет 12 умножить на 13" }
+  - { by: anna,  do: say, in: group, as: other, text: "Ванесса, сколько будет 14 умножить на 15?" }
+then:
+  first: { answered: true }
+  again: { silent: true }
+  other: { says: ["210"] }
+proves:
+  "Ванесса молчит": again.silent
+  "остальным отвечает": other.says

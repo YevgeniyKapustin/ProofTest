@@ -1,0 +1,15 @@
+row: VAN-36
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna,  do: say, in: group, as: plain, text: "Ванесса посоветуй один фильм на вечер" }
+  - { by: boris, do: say, in: group, as: middle, text: "слушай, Ванесса, сколько будет 12 умножить на 13?" }
+  - { by: anna,  do: say, in: group, as: last, text: "а 17 умножить на 23 это сколько, Ванесса?" }
+then:
+  plain:  { answered: true }
+  middle: { says: ["156"] }
+  last:   { says: ["391"] }
+proves:
+  "Ванесса отвечает": [plain.answered, middle.says, last.says]

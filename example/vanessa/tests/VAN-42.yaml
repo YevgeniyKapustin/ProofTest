@@ -1,0 +1,14 @@
+row: VAN-42
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna,  do: flood, in: group, count: 10, as: eleventh }
+  - { by: boris, do: say, in: group, as: later, later: 60, text: "Ванесса, назови столицу Франции" }
+then:
+  eleventh: { skipped: true }
+  later:    { says: ["париж"] }
+proves:
+  "На одиннадцатый вопрос она не отвечает": eleventh.skipped
+  "через минуту снова отвечает": later.says

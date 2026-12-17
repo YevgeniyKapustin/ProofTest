@@ -20,7 +20,7 @@ telegram:
     base_file_url: ${base}/file/bot
     group_allowed_chats: [${[...groups, ...agentGroups].map((id) => `"${id}"`).join(", ")}]
 plugins:
-  enabled: [vanessa]
+  enabled: [vanessa, warehouse]
   entries:
     vanessa:
       settings:
@@ -37,6 +37,7 @@ export async function startHermes({ base, owners, ownerName, nickname, groups, a
   const home = mkdtempSync(join(tmpdir(), "prooftest-vanessa-"));
   mkdirSync(join(home, "plugins"), { recursive: true });
   cpSync(plugin, join(home, "plugins", "vanessa"), { recursive: true, filter: (path) => !path.includes("__pycache__") });
+  cpSync(new URL("./warehouse", import.meta.url), join(home, "plugins", "warehouse"), { recursive: true });
   writeFileSync(join(home, "config.yaml"), config({ base, groups, agentGroups, nickname, model: process.env.VANESSA_MODEL ?? "deepseek/deepseek-v4.1-flash", ownerName }));
   writeFileSync(join(home, ".env"), `TELEGRAM_BOT_TOKEN=777000:TESTTESTTESTTESTTESTTESTTESTTEST\nTELEGRAM_ALLOWED_USERS=${owners.join(",")}\n`);
 
@@ -73,5 +74,7 @@ export async function startHermes({ base, owners, ownerName, nickname, groups, a
     }
   };
   await ready();
-  return { log, close, restart: async () => { stop(); await wait(2000); await ready(); } };
+  // Почему молчит: Hermes умер или просто не успел.
+  const state = () => (child.exitCode === null && child.signalCode === null ? "Hermes работает" : `Hermes остановился, код ${child.exitCode ?? child.signalCode}`);
+  return { home, log, close, state, restart: async () => { stop(); await wait(2000); await ready(); } };
 }

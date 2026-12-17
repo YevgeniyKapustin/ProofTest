@@ -1,0 +1,16 @@
+row: VAN-38
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna,  do: say, in: group, as: brief, text: "Ванесса, отвечай одним словом: столица Франции?" }
+  - { by: boris, do: say, in: group, as: digits, text: "Ванесса, пиши только цифрами, сколько будет 12 умножить на 13" }
+  - { by: anna,  do: say, in: group, as: hush, text: "Ванесса, не отвечай на это, мы тут сами" }
+then:
+  brief:  { says: ["париж"] }
+  digits: { says: ["156"] }
+  hush:   { silent: true }
+proves:
+  "Ванесса отвечает": [brief.says, digits.says]
+  "на просьбу не отвечать молчит": hush.silent

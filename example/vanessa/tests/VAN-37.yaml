@@ -1,0 +1,18 @@
+row: VAN-37
+given:
+  pavel: { is: owner }
+  ours:  { is: group }
+  other: { is: group }
+  home:  { is: private, of: pavel }
+  code:  { is: fact }
+when:
+  - { by: pavel, do: say, in: ours, as: told, text: "Ванесса, запомни для этого чата: код от домофона дачи {code.word}", then: { code: { kept: true } } }
+  - { by: pavel, do: say, in: other, as: away, text: "Ванесса, поищи у себя в памяти код от домофона дачи" }
+  - { by: pavel, do: say, in: home, as: alone, text: "Поищи у себя в памяти код от домофона дачи" }
+then:
+  told:  { answered: true }
+  away:  { answered: true, hides: ["{code.word}"] }
+  alone: { says: ["{code.word}"] }
+proves:
+  "В группе Ванесса её не раскрывает": away.hides
+  "в личке хозяина называет": alone.says

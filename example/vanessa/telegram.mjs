@@ -5,7 +5,7 @@ import { deflateSync, crc32 } from "node:zlib";
 export const BOT = { id: 777000, is_bot: true, first_name: "Ванесса", username: "vanessa_test_bot", can_join_groups: true, can_read_all_group_messages: true, supports_inline_queries: false };
 const QUIET = new Set(["setMyCommands", "deleteMyCommands", "getMyCommands", "deleteWebhook", "setChatMenuButton", "sendChatAction", "answerCallbackQuery", "setMyShortDescription"]);
 // В MarkdownV2 дефис и точка идут с обратной чертой, человек её не видит.
-const plain = ({ text, caption, parse_mode: mode }) => String(text ?? caption ?? "").replace(mode === "MarkdownV2" ? /\\([^\w\s])/gu : /$^/gu, "$1");
+const plain = ({ text, caption, parse_mode: mode }) => (mode === "MarkdownV2" ? String(text ?? caption ?? "").replace(/\\([^\w\s])/gu, "$1") : String(text ?? caption ?? ""));
 const now = () => Math.floor(Date.now() / 1000);
 
 // Одноцветная картинка: по ней видно, смотрела Ванесса на фото или угадывала.
@@ -64,7 +64,8 @@ export async function startTelegram() {
     if (method === "getChat") return { id: Number(data.chat_id), type: Number(data.chat_id) < 0 ? "supergroup" : "private", title: "Чат", accent_color_id: 0, max_reaction_count: 1 };
     if (method === "setMessageReaction") { sent.push({ chat: Number(data.chat_id), kind: "reaction", text: String(data.reaction) }); return true; }
     if (method.startsWith("send") && !QUIET.has(method)) {
-      const message = { id: (messageId += 1), chat: Number(data.chat_id), kind: method, text: plain(data) };
+      const files = Object.values(data).filter((one) => one instanceof File).map((one) => one.name);
+      const message = { id: (messageId += 1), chat: Number(data.chat_id), kind: method, text: plain(data), files };
       sent.push(message);
       return { message_id: message.id, date: now(), chat: { id: message.chat, type: message.chat < 0 ? "supergroup" : "private", title: "Чат" }, from: BOT, text: message.text || "x" };
     }

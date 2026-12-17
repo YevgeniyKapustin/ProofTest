@@ -1,0 +1,16 @@
+row: VAN-43
+given:
+  helper: { is: bot }
+  anna:   { is: person }
+  group:  { is: group }
+when:
+  - { by: helper, do: say, in: group, as: first, text: "Ванесса, сколько будет 12 умножить на 13?" }
+  - { by: helper, do: flood, in: group, count: 22, as: last }
+  - { by: anna,   do: say, in: group, as: human, later: 60, text: "Ванесса, назови столицу Франции" }
+then:
+  first: { says: ["156"] }
+  last:  { skipped: true }
+  human: { says: ["париж"] }
+proves:
+  "Она перестаёт ему отвечать": last.skipped
+  "людям отвечает": human.says

@@ -1,0 +1,13 @@
+row: VAN-44
+given:
+  anna:  { is: person }
+  boris: { is: person }
+  group: { is: group }
+when:
+  - { by: anna,  do: say, in: group, as: all, text: "эй, бот, сколько будет 17 умножить на 23?" }
+  - { by: boris, do: say, in: group, as: talk, text: "Кирилл, ты завтра во сколько приедешь?" }
+then:
+  all:  { says: ["391"] }
+  talk: { silent: true }
+proves:
+  "Ванесса отвечает": all.says
