@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { blank } from "./blank.mjs";
 import { check } from "./check.mjs";
 import { prove } from "./prove.mjs";
-import { run } from "./run.mjs";
+import { suite } from "./suite.mjs";
 import { words } from "./words.mjs";
 
 const HELP = `prooftest <команда> [файлы] [--config prooftest.config.mjs]
@@ -14,7 +14,7 @@ const HELP = `prooftest <команда> [файлы] [--config prooftest.config
   words [слово]     словарь продукта: что можно написать в тесте
   new <строка>      бланк теста для строки поведения
   check [файлы]     проверить тесты, не запуская
-  run [файлы]       запустить; --jobs N разом (4), --times N раз каждый (1), --json
+  run [файлы]       запустить; --jobs N разом (4), --times N раз всё подряд (1), --json
   prove [файлы]     по очереди не выполнять каждое действие: тест обязан покраснеть
 
 Код выхода: 0 - всё прошло, 1 - есть «упало», «отклонён» или слепой тест, 2 - продукт проверить не удалось.`;
@@ -61,18 +61,10 @@ const commands = {
   },
   run: async ({ product, dir }) => {
     const world = await product.open?.();
-    const queue = Array.from({ length: Math.max(1, Number(values.times)) }, () => sources(dir)).flat();
-    const results = [];
-    const work = async () => {
-      for (let file = queue.shift(); file; file = queue.shift()) {
-        const start = performance.now();
-        const { errors } = checked(file, product);
-        const result = { test: file.name, ...(errors.length ? { verdict: "отклонён", errors } : await run(file.source, product, { world })), ms: Math.round(performance.now() - start) };
-        results.push(result);
-        if (!values.json) { console.log(`${mark(result.verdict)} ${result.verdict.padEnd(15)} ${file.name}  ${(result.ms / 1000).toFixed(1)} с${result.reason ? `\n    ${result.reason}` : ""}`); explain(result); }
-      }
-    };
-    try { await Promise.all(Array.from({ length: Math.max(1, Number(values.jobs)) }, work)); } finally { await product.close?.(world); }
+    const files = Array.from({ length: Math.max(1, Number(values.times)) }, () => sources(dir)).flat();
+    const rejected = (file) => { const { errors } = checked(file, product); return errors.length ? { verdict: "отклонён", errors } : null; };
+    let results;
+    try { results = await suite(files, product, { world, jobs: Number(values.jobs), rejected, done: values.json ? undefined : print }); } finally { await product.close?.(world); }
     if (values.json) console.log(JSON.stringify(results, null, 2));
     process.exitCode = results.some((one) => RED.includes(one.verdict)) ? 1 : results.some((one) => one.verdict !== "прошло") ? 2 : 0;
   },
@@ -85,6 +77,11 @@ const commands = {
     }
   },
 };
+function print(result) {
+  const score = result.score && !result.reason ? `  ${result.score}` : "";
+  console.log(`${mark(result.verdict)} ${result.verdict.padEnd(15)} ${result.test}  ${(result.ms / 1000).toFixed(1)} с${score}${result.reason ? `\n    ${result.reason}` : ""}`);
+  explain(result);
+}
 const mark = (verdict) => (verdict === "прошло" ? "✓" : RED.includes(verdict) ? "✗" : "?");
 
 if (!commands[command] || values.help) {

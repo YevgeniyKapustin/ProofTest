@@ -11,6 +11,7 @@ export function claims(c) {
   if (row.retired) fail("row", "строка снята", "возьми действующую");
   if (row.variants && !row.variants.includes(test.variant)) fail("variant", "у строки несколько вариантов, а какой проверяется - не сказано", row.variants.join(" | "));
   if (row.refused && !test.when.some((step) => step.refused === row.refused)) fail("when", `строка про отказ ${row.refused}, а такого шага нет`, `добавь шаг с refused: ${row.refused}`);
+  if (!row.from) notes.push("у требования нет источника (from): возможно, это догадка автора теста. Спроси хозяина продукта");
   notes.push(...(row.notes ?? []));
   let rest = row.then;
   const quote = (at, text) => {

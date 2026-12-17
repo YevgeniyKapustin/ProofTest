@@ -52,7 +52,7 @@ function consequence({ test, product, fail }, seen, step, i) {
   const at = `when[${i + 1}]`;
   const action = product.actions[step.do];
   const later = test.when.slice(i + 1);
-  const mentioned = (name) => test.then[name] || SIGHT.some((key) => seen[key].has(name));
+  const mentioned = (name) => test.then[name] || test.when.some((one) => one.then?.[name]) || SIGHT.some((key) => seen[key].has(name));
   if (action.makes && !mentioned(step.as) && !later.some((next) => Object.values(next).includes(step.as))) fail(at, `«${step.as}» создан, но не проверен`, "укажи его в then");
   if (action.takes) {
     const [who, what] = action.takes.map((key) => step[key]);

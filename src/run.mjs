@@ -17,6 +17,7 @@ export async function run(source, product, { world, skip = null } = {}) {
     env.phase = "when";
     for (const [i, step] of test.when.entries()) {
       await act(env, step, i);
+      await always(env, `шаг ${i + 1} (${step.by}: ${step.do})`);
       // После последнего шага всё то же читает judge.
       if (i < test.when.length - 1) await observe(env);
     }
@@ -27,7 +28,7 @@ export async function run(source, product, { world, skip = null } = {}) {
   }
   const left = await cleanup(env);
   if (left.length && result.verdict === "прошло") result = { verdict: "упало", reason: `уборка: ${left[0]}` };
-  return masked(ctx, { ...result, notes, left, evidence: ctx.evidence });
+  return masked(ctx, { row: test.row, ...result, notes, left, evidence: ctx.evidence });
 }
 
 function failure(env, error) {
@@ -233,6 +234,14 @@ async function expectation(env, item, rule, raw, at) {
     // «Не проверено» не мешает заметить настоящее падение в остальных проверках.
     if (error.verdict !== "не проверено") throw error;
     env.gaps.push(`${at}: ${error.message}`);
+  }
+}
+
+/// Правила продукта, верные после любого шага любого теста.
+async function always({ product, ctx }, at) {
+  for (const [rule, broken] of Object.entries(product.always ?? {})) {
+    const wrong = await broken(ctx);
+    if (wrong) red(`${at}: нарушено правило «${rule}»: ${wrong}`);
   }
 }
 

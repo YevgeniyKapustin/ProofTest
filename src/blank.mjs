@@ -7,6 +7,7 @@ export function blank(id, product) {
   const claims = row.then.split(/[;:,](?![^(]*\))\s+|\.\s*$/u).map((one) => one.trim()).filter(Boolean);
   return `# Когда: ${row.when}
 # Тогда: ${row.then}
+# Откуда: ${row.from ?? "не указано, спроси хозяина продукта"}
 row: ${id}${row.variants ? `\nvariant: ${BLANK}   # ${row.variants.join(" | ")}` : ""}
 given:        # кто участвует и что уже создано
   ${BLANK}: { is: ${BLANK} }

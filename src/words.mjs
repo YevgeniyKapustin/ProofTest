@@ -4,7 +4,7 @@ import { SIGHT } from "./check-shape.mjs";
 export function words(product, part) {
   const params = (spec = {}) => Object.entries(spec).map(([name, type]) => `${name}: ${type}`).join(", ");
   const line = (name, about, details) => [`  ${name}${about ? ` - ${about}` : ""}`, ...details.filter(([, text]) => text).map(([title, text]) => `      ${title}: ${text}`)].join("\n");
-  const action = ([name, one]) => line(name, one.about, [["поля", params(one.params)], ["создаёт", one.makes && `${one.makes.kind} (имя через as)`], ["отказы", (one.refusals ?? []).join(", ")]]);
+  const action = ([name, one]) => line(name, one.about, [["поля", params(one.params)], ["один на стенде", one.alone && "тест с ним идёт после всех и без соседей"], ["создаёт", one.makes && `${one.makes.kind} (имя через as)`], ["отказы", (one.refusals ?? []).join(", ")]]);
   const kind = ([name, one]) => line(name, one.about, [
     ["поля", params(one.params)],
     ["в тексте", (one.fields ?? []).map((field) => `{имя.${field}}`).join(", ")],

@@ -18,6 +18,13 @@ export const baseType = (type) => type.replace(/[[\]?]/gu, "");
 export const isVisible = (kind) => Object.keys(kind?.places ?? {}).length > 0;
 export const familyOf = (product, kind) => [kind, product.kinds[kind]?.family].filter(Boolean);
 
+// Порог «2 из 3» у требования или у всего продукта; без него хватает одного прогона.
+export function needOf(row, product) {
+  const said = String(row?.need ?? product.need ?? "1 из 1");
+  const [, need, of] = /^(\d+)\s*(?:из|of|\/)\s*(\d+)$/u.exec(said) ?? [];
+  return Number(need) >= 1 && Number(need) <= Number(of) ? { need: Number(need), of: Number(of) } : null;
+}
+
 export function defineProduct(product) {
   const problems = [];
   const kinds = { ...product.kinds, secret: SECRET };
@@ -29,6 +36,8 @@ export function defineProduct(product) {
   const need = (ok, problem) => { if (!ok) problems.push(problem); };
 
   need(product.rows && Object.keys(product.rows).length, "rows: нет ни одной строки поведения");
+  for (const [id, row] of Object.entries(product.rows ?? {})) need(needOf(row, product), `rows.${id}: порог need «${row.need ?? product.need}» непонятен, пиши «2 из 3»`);
+  for (const [rule, broken] of Object.entries(product.always ?? {})) need(typeof broken === "function", `always.«${rule}»: нужна функция (ctx) => null или что не так`);
   need(typeof product.request === "function", "request: нет функции, которая обращается к продукту");
   need(Object.values(kinds).some((kind) => kind.actor), "kinds: нет участника (actor: true)");
   for (const [name, kind] of Object.entries(kinds)) {
