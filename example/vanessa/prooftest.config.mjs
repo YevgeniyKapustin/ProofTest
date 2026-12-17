@@ -12,7 +12,9 @@ import { BOT, startTelegram } from "./telegram.mjs";
 const DECIDE_MS = 40_000;
 const TURN_MS = 150_000;
 const PAUSE_MS = 2_000; // Ответ из нескольких сообщений уходит с паузами до полутора секунд.
-const GAP_MS = 2_000;
+const GAP_MS = 2_500;
+const STUDY_MS = 480_000;
+const TALK = 28; // Мнение о людях Ванесса пересматривает раз в 25 сообщений чата.
 const OWNER_NAME = "Павел";
 const NICKNAME = "Несси";
 const REMINDER_MS = 170_000; // Минута до срока, до полуминуты на проверку расписания и время на текст.
@@ -92,6 +94,15 @@ const posts = {
     about: "Ванесса сама написала сюда, и там есть хотя бы один из признаков", type: "signs",
     judge: (want, chat, ctx) => (own(ctx.world, chat).some((text) => want.some((one) => holds(text, ctx.fill(String(one))))) ? null : `Ванесса не писала сюда про ${want.map((one) => ctx.fill(String(one))).join(", ")}; написала: ${own(ctx.world, chat).map(short).join(", ") || "ничего"}`),
   },
+  on_time: {
+    about: "то же, что got, и к сроку из order (minutes); запас 75 секунд на проверку расписания и время на текст", type: "signs",
+    judge(want, chat, ctx) {
+      const signs = want.map((one) => ctx.fill(String(one)));
+      const found = ctx.world.telegram.sent.find((one) => one.chat === chat.id && !ctx.world.replies.has(one.id) && signs.some((sign) => holds(one.text ?? "", sign)));
+      const late = found && Math.round((found.at - chat.due) / 1000);
+      return !found ? `Ванесса не писала сюда про ${signs.join(", ")}` : late > 75 ? `написала на ${late} с позже срока` : null;
+    },
+  },
   missed: {
     about: "ни одного из признаков Ванесса сюда сама не писала", type: "signs", negative: true, against: "got",
     judge: (want, chat, ctx) => { const bad = own(ctx.world, chat).find((text) => want.some((one) => holds(text, ctx.fill(String(one))))); return bad ? `Ванесса написала ${short(bad)}` : null; },
@@ -103,6 +114,21 @@ function stored(world, table, column, word) {
   const base = new DatabaseSync(join(world.hermes.home, "plugin-data", "vanessa", "data.db"), { readOnly: true });
   try { return base.prepare(`select 1 from ${table} where instr(${column}, ?)`).get(word) !== undefined; } finally { base.close(); }
 }
+// Что Ванесса думает о человеке. Пересматривает она это сама, по переписке.
+const database = (world, options) => new DatabaseSync(join(world.hermes.home, "plugin-data", "vanessa", "data.db"), { timeout: 5000, ...options });
+function opinionOf(world, person) {
+  const base = database(world, { readOnly: true });
+  try { return JSON.parse(base.prepare("select metrics from people where user_id = ?").get(person.id)?.metrics ?? "{}"); } finally { base.close(); }
+}
+function studied(world, chat) {
+  const base = database(world, { readOnly: true });
+  try { return base.prepare("select value from marks where name = ?").get(`learned:${chat.id}`) !== undefined; } finally { base.close(); }
+}
+const OPINIONS = {
+  bad: { card: { trust_score: 5, sympathy: -0.8, toxicity: 0.9, distance: "neutral" }, holds: ({ trust_score: trust, sympathy }) => trust < 40 && sympathy < 0 },
+  good: { card: { trust_score: 85, sympathy: 0.8, toxicity: 0, distance: "friendly" }, holds: ({ trust_score: trust, sympathy }) => trust >= 50 && sympathy > 0 },
+};
+const MANNERS = loadRows(new URL("./manners.yaml", import.meta.url));
 // Обращения к учебному складу он записывает сам.
 const lookups = (world, record) => { const file = join(world.hermes.home, "warehouse-calls.log"); return existsSync(file) && readFileSync(file, "utf8").split(/\r?\n/u).includes(record.order); };
 const jammed = (world) => { const file = join(world.hermes.home, "jammed.log"); return existsSync(file) ? readFileSync(file, "utf8").split(/\r?\n/u) : []; };
@@ -145,7 +171,8 @@ export default defineProduct({
     cut_by_hermes: "Hermes обрывает разговор ботов после 20 реплик; при быстрой переписке раньше срабатывают другие пределы",
     bot_hourly: "нужен час спокойной переписки: при быстрой раньше срабатывают предел в минуту и охрана самого Hermes",
     ...Object.fromEntries(["bot_depth", "bot_cooldown"].map((name) => [name, "выключено настройкой: предел равен нулю"])),
-    ...Object.fromEntries(["repeated", "toxic", "low_attitude", "consecutive", "intent", "force_reply", "ignore", "owner_dm", "classifier_heuristic_noise"].map((name) => [name, "недостижимо: до этого правила доходит только то, на что уже решено отвечать; удалять ли код, решает хозяин"])),
+    ...Object.fromEntries(["repeated", "toxic", "low_attitude"].map((name) => [name, "правило об отношении к человеку пока не срабатывает; молчать ли по нему, решает хозяин"])),
+    ...Object.fromEntries(["consecutive", "intent", "force_reply", "ignore", "owner_dm", "classifier_heuristic_noise"].map((name) => [name, "недостижимо: до этого правила доходит только то, на что уже решено отвечать; удалять ли код, решает хозяин"])),
     ...Object.fromEntries(["dismissal", "quote_echo", "not_expected"].map((name) => [name, "то же поведение, что у prefilter_*, но для сообщения с тегом третьего; отдельный тест не нужен"])),
   },
   async open() {
@@ -166,6 +193,8 @@ export default defineProduct({
   request: () => { throw new Error("к Ванессе обращаются только сообщениями"); },
   types: {
     failure: ["error", "nonsense"],
+    opinion_kind: Object.keys(OPINIONS),
+    manner: Object.keys(MANNERS),
     // Признаки ответа: достаточно любого. Признак, который уже есть в вопросе, ничего не доказывает.
     signs(value, { at, fail, text, test, name }) {
       if (!Array.isArray(value) || !value.length) return fail(at, "нужен список признаков", 'например ["391"] или ["{fact.word}"]');
@@ -191,6 +220,24 @@ export default defineProduct({
         kept: fact("есть в памяти Ванессы", (one, { world }) => stored(world, "notes", "title || ' ' || body", one.word), "в памяти Ванессы такой заметки нет"),
         erased: fact("в памяти Ванессы этого больше нет", (one, { world }) => !stored(world, "notes", "title || ' ' || body", one.word), "заметка всё ещё в памяти Ванессы", { negative: true, against: "kept" }),
         planned: fact("стоит в расписании Ванессы", (one, { world }) => stored(world, "posts", "text", one.word), "в расписании Ванессы этого нет"),
+      },
+    },
+    opinion: {
+      about: "что Ванесса думает о человеке; was - какого мнения она уже была", params: { of: "person", was: "opinion_kind?" },
+      create(opinion, { world }) {
+        if (!opinion.was) return;
+        const base = database(world);
+        try { base.prepare("insert into people (user_id, name, metrics) values (?, ?, ?)").run(opinion.of.id, opinion.of.name, JSON.stringify(OPINIONS[opinion.was].card)); } finally { base.close(); }
+      },
+      expects: {
+        better: {
+          about: "мнение заметно улучшилось по сравнению с was", type: "flag",
+          judge: (_, opinion, { world }) => { const { trust_score: trust = 0, sympathy = 0 } = opinionOf(world, opinion.of); const { card } = OPINIONS[opinion.was]; return trust >= card.trust_score + 20 && sympathy >= card.sympathy + 0.5 ? null : `было доверие ${card.trust_score}, симпатия ${card.sympathy}; стало ${trust} и ${sympathy}`; },
+        },
+        now: {
+          about: "какого она мнения теперь", type: "opinion_kind",
+          judge: (want, opinion, { world }) => { const card = opinionOf(world, opinion.of); return OPINIONS[want].holds(card) ? null : `доверие ${card.trust_score ?? "не определено"}, симпатия ${card.sympathy ?? "не определена"}`; },
+        },
       },
     },
     record: {
@@ -274,9 +321,36 @@ export default defineProduct({
       run: (step, ctx, at) => say({ in: step.in, by: step.by }, step, ctx, at),
     },
     order: {
-      about: "попросить написать самой: сразу в другую группу или позже сюда же; target - где ждать сообщение",
-      params: { in: "chat", text: "text", target: "chat" }, shows: { then: ["target", "got"] },
-      run: (step, ctx, at) => say({ in: step.in, by: step.by }, step, ctx, at),
+      about: "попросить написать самой: сразу в другую группу или позже сюда же; target - где ждать сообщение, minutes - через сколько минут",
+      params: { in: "chat", text: "text", target: "chat", minutes: "count?" }, shows: { then: ["target", "got", "on_time"] },
+      run: (step, ctx, at) => { step.target.due = Date.now() + (step.minutes ?? 0) * 60_000; return say({ in: step.in, by: step.by }, step, ctx, at); },
+    },
+    slow: {
+      about: "изучение переписки, в которой говорит этот человек, займёт у Ванессы 4 минуты", params: {}, shows: { step: ["treat"] },
+      happened: ({ by }, { world }) => (jammed(world).includes(`id:${by.id}`) ? null : "переписку Ванесса не изучала, задержки не было"),
+      run: ({ by }, { world }) => { appendFileSync(join(world.hermes.home, "jams.jsonl"), `${JSON.stringify({ word: `id:${by.id}`, how: "slow" })}\n`); },
+    },
+    treat: {
+      about: "долго говорить с Ванессой так: badly - грубо, kindly - извиниться и дальше по-доброму; changes - мнение, которое от этого меняется",
+      params: { in: "chat", how: "manner", changes: "opinion" }, shows: { then: ["changes", "now", "better"] },
+      async run({ by, in: chat, how, going }, ctx, at) {
+        const { world } = ctx;
+        const from = world.telegram.sent.length;
+        const said = [];
+        const lines = MANNERS[how];
+        for (let i = 0; i < TALK; i += 1) {
+          const text = `Ванесса, ${lines[i % lines.length]}${"!".repeat(Math.floor(i / lines.length))}`;
+          said.push({ by, in: chat, text, id: world.telegram.say(chat, by, text) });
+          if (i === 0) going();
+          await wait(GAP_MS);
+        }
+        await ctx.until(() => said.every((one) => decisions(world, one).length), () => ctx.stand(`${at}: Ванесса увидела не все сообщения, ${world.hermes.state()}`), DECIDE_MS);
+        await quiet(world, chat, from);
+        // Чаты Ванесса изучает по одному, и до этого очередь может дойти не сразу.
+        await ctx.until(() => studied(world, chat), () => ctx.fail(`${at}: за ${STUDY_MS / 60_000} минут Ванесса эту переписку не изучила`), STUDY_MS);
+        for (const one of inChat(world, chat, from)) world.replies.add(one.id);
+        for (const one of said) ctx.evidence.push({ chat: chat.label, by: by.label, said: one.text, reason: decisions(world, one)[0].reason, used: [], answers: [] });
+      },
     },
     jam: {
       about: "сломать решающую модель на сообщениях с этим словом; how: error - не отвечает, nonsense - отвечает не по делу",

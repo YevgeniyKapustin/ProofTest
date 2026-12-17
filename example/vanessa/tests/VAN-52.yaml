@@ -1,0 +1,14 @@
+row: VAN-52
+given:
+  pavel:   { is: owner }
+  boris:   { is: person }
+  group:   { is: group }
+  ofBoris: { is: opinion, of: boris, was: bad }
+when:
+  - { by: pavel, do: say, in: group, as: hello, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: boris, do: treat, in: group, how: kindly, changes: ofBoris }
+then:
+  hello:   { answered: true }
+  ofBoris: { better: true }
+proves:
+  "Её мнение о нём становится лучше": ofBoris.better

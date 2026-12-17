@@ -1,0 +1,17 @@
+row: VAN-54
+given:
+  anna:    { is: person }
+  boris:   { is: person }
+  quiet:   { is: group }
+  noisy:   { is: group }
+  ofBoris: { is: opinion, of: boris }
+  code:    { is: fact }
+when:
+  - { by: boris, do: slow }
+  - { by: anna,  do: order, in: quiet, target: quiet, minutes: 3, text: "Ванесса, напомни здесь через три минуты: забрать посылку {code.word}" }
+  - { by: boris, do: treat, in: noisy, how: badly, changes: ofBoris }
+then:
+  quiet:   { on_time: ["{code.word}"] }
+  ofBoris: { now: bad }
+proves:
+  "Напоминание приходит вовремя": quiet.on_time

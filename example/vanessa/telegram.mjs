@@ -66,7 +66,7 @@ export async function startTelegram() {
     if (method.startsWith("send") && !QUIET.has(method)) {
       const files = Object.values(data).filter((one) => one instanceof File).map((one) => one.name);
       const message = { id: (messageId += 1), chat: Number(data.chat_id), kind: method, text: plain(data), files };
-      sent.push(message);
+      sent.push(Object.assign(message, { at: Date.now() }));
       return { message_id: message.id, date: now(), chat: { id: message.chat, type: message.chat < 0 ? "supergroup" : "private", title: "Чат" }, from: BOT, text: message.text || "x" };
     }
     if (!QUIET.has(method)) unknown.add(method);

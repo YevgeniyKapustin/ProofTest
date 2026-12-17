@@ -1,0 +1,11 @@
+row: VAN-53
+given:
+  boris:   { is: person }
+  group:   { is: group }
+  ofBoris: { is: opinion, of: boris }
+when:
+  - { by: boris, do: treat, in: group, how: badly, changes: ofBoris }
+then:
+  ofBoris: { now: bad }
+proves:
+  "Мнение о людях складывается у неё и там": ofBoris.now

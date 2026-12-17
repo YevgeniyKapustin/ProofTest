@@ -154,3 +154,12 @@ test("условие теста не создалось - это «не пров
   assert.equal((await repeat(chat, bot(["да"], { happened: () => null }), {})).verdict, "прошло");
   assert.equal((await repeat(chat, bot([null], { happened: () => "сбоя не было" }), {})).verdict, "упало", "настоящее падение важнее");
 });
+
+test("последствие действия доказывает любое из названных ожиданий", () => {
+  const product = bot(["да"]);
+  product.actions.poke = { params: { who: "answer" }, shows: { then: ["who", "says", "given"] }, request: () => ["POST", "ask", "толчок"] };
+  const poke = (then) => check(source({ when: '  - { by: anna, do: ask, as: one, text: "раз" }\n  - { by: anna, do: poke, who: one }', then: `  one: { ${then} }`, proves: `  "Бот отвечает": one.${then.split(":")[0]}` }), product).errors;
+  assert.deepEqual(poke("given: true"), []);
+  assert.deepEqual(poke("says: да"), []);
+  assert.match(poke("silent: true").map((one) => one.problem).join(), /последствие poke не проверено/u);
+});

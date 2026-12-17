@@ -71,8 +71,9 @@ function shows(test, fail, where, step, at, later) {
   if (where.refusal && !later.some((next) => next.refused)) fail(at, `${step.do} ни на что не влияет в тесте`, "добавь следом шаг с refused");
   if (where.step && !later.some((next) => where.step.includes(next.do) && !next.refused)) fail(at, `${step.do} ни на что не влияет в тесте`, `добавь следом ${where.step.join(" или ")}`);
   if (where.then) {
-    const [key, expectation] = where.then;
-    if (test.then[step[key]]?.[expectation] === undefined && step.then?.[step[key]]?.[expectation] === undefined) fail(at, `последствие ${step.do} не проверено`, `добавь then.${step[key]}.${expectation}`);
+    const [key, ...good] = where.then; // Хватит любого из них.
+    const proven = [test.then, step.then].some((then) => good.some((one) => then?.[step[key]]?.[one] !== undefined));
+    if (!proven) fail(at, `последствие ${step.do} не проверено`, `добавь then.${step[key]}.${good.join(" или ")}`);
   }
 }
 
