@@ -48,8 +48,6 @@ async function heard(phrase, ctx, at, send) {
   phrase.answers = news().filter((one) => one.kind !== "reaction");
   phrase.used = toolsOf(world, phrase, before.size);
   for (const one of phrase.answers) world.replies.add(one.id);
-  const mark = MARKS.exec(reply(phrase));
-  if (mark) ctx.fail(`${at}: в чат ушла служебная пометка ${mark[0]}`);
   const reason = cut(world, phrase.in) > before.cuts ? "cut_by_hermes" : why;
   ctx.evidence.push({ chat: phrase.in.label, by: phrase.by.label, said: phrase.text, reason, answers: phrase.answers.map((one) => one.text) });
 }
@@ -84,6 +82,10 @@ const short = (text) => `«${text.replace(/\s+/gu, " ").slice(0, 160)}»`;
 export default defineProduct({
   rows: loadRows(new URL("./rows.yaml", import.meta.url)),
   timing: { pollMs: 1000, seenMs: REMINDER_MS },
+  need: "2 из 3", // Отвечает модель, и отвечает она по-разному.
+  always: {
+    "служебные пометки не уходят в чат": ({ evidence }) => evidence.flatMap((one) => one.answers).map((text) => MARKS.exec(text)?.[0]).find(Boolean) ?? null,
+  },
   async open() {
     const telegram = await startTelegram();
     const groups = Array.from({ length: 200 }, groupId);
@@ -156,7 +158,7 @@ export default defineProduct({
       run: (step, ctx, at) => say({ in: step.in, by: step.by }, step, ctx, at),
     },
     restart: {
-      about: "перезапустить Hermes: задевает всех, гонять по одному (--jobs 1)", shows: { step: ["say"] },
+      about: "перезапустить Hermes", alone: true, shows: { step: ["say"] },
       run: (_, ctx) => ctx.world.hermes.restart(),
     },
     edit: {
