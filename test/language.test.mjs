@@ -28,7 +28,8 @@ function bot(replies, { need, rows = ROWS, always, log = [] } = {}) {
       person: { actor: true, create: () => {} },
       answer: { expects: {
         given: { type: "flag", once: true, judge: (_, one) => (one.reply ? null : "бот промолчал") },
-        silent: { type: "flag", negative: true, against: "given", once: true, judge: (_, one) => (one.reply ? `бот ответил «${one.reply}»` : null) },
+        says: { type: "text", once: true, judge: (want, one) => (one.reply === want ? null : `бот ответил «${one.reply}»`) },
+        silent: { type: "flag", negative: true, against: ["given", "says"], once: true, judge: (_, one) => (one.reply ? `бот ответил «${one.reply}»` : null) },
       } },
     },
     actions: {
@@ -84,6 +85,7 @@ test("«молчит» без того, кому ответили, отклон�
   assert.match(check(source(silent), bot(["да"])).errors[0].problem, /вообще не работает/u);
   const both = { ...silent, when: '  - { by: anna, do: ask, as: one, text: "мимо" }\n  - { by: anna, do: ask, as: two, text: "привет" }', then: "  one: { silent: true }\n  two: { given: true }" };
   assert.deepEqual(check(source(both), bot(["да"])).errors, []);
+  assert.deepEqual(check(source({ ...both, then: both.then.replace("given: true", "says: да") }), bot(["да"])).errors, [], "ответ доказывает и точное слово");
 });
 
 test("проверка прямо после шага засчитана", () => {

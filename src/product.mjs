@@ -38,6 +38,8 @@ export function defineProduct(product) {
   need(product.rows && Object.keys(product.rows).length, "rows: нет ни одной строки поведения");
   for (const [id, row] of Object.entries(product.rows ?? {})) need(needOf(row, product), `rows.${id}: порог need «${row.need ?? product.need}» непонятен, пиши «2 из 3»`);
   for (const [rule, broken] of Object.entries(product.always ?? {})) need(typeof broken === "function", `always.«${rule}»: нужна функция (ctx) => null или что не так`);
+  for (const [title, group] of Object.entries(product.outcomes ?? {})) need((Array.isArray(group.all) || typeof group.all === "function") && typeof group.of === "function", `outcomes.«${title}»: нужны all (все исходы) и of (исход из записи прогона)`);
+  for (const [name, why] of Object.entries(product.accepted ?? {})) need(String(why ?? "").length >= 15, `accepted.«${name}»: напиши причину, почему это не проверяют`);
   need(typeof product.request === "function", "request: нет функции, которая обращается к продукту");
   need(Object.values(kinds).some((kind) => kind.actor), "kinds: нет участника (actor: true)");
   for (const [name, kind] of Object.entries(kinds)) {
@@ -48,7 +50,7 @@ export function defineProduct(product) {
     if (kind.arrives) need(kind.places?.[kind.arrives], `kinds.${name}.arrives: места «${kind.arrives}» нет в places`);
     for (const [key, want] of Object.entries(kind.expects ?? {})) {
       need(typeof want.judge === "function", `kinds.${name}.expects.${key}: нет judge`);
-      need(!want.against || kind.expects[want.against], `kinds.${name}.expects.${key}.against: ожидания «${want.against}» нет`);
+      for (const good of [want.against ?? []].flat()) need(kind.expects[good], `kinds.${name}.expects.${key}.against: ожидания «${good}» нет`);
     }
   }
   for (const [name, action] of Object.entries(actions)) {

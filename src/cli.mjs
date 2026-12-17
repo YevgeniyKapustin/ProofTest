@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { blank } from "./blank.mjs";
 import { check } from "./check.mjs";
+import { cover } from "./cover.mjs";
 import { prove } from "./prove.mjs";
 import { suite } from "./suite.mjs";
 import { words } from "./words.mjs";
@@ -15,6 +16,7 @@ const HELP = `prooftest <команда> [файлы] [--config prooftest.config
   new <строка>      бланк теста для строки поведения
   check [файлы]     проверить тесты, не запуская
   run [файлы]       запустить; --jobs N разом (4), --times N раз всё подряд (1), --json
+  cover [прогоны]   чего тесты не проверяют; прогоны - файлы, которые напечатал run --json
   prove [файлы]     по очереди не выполнять каждое действие: тест обязан покраснеть
 
 Код выхода: 0 - всё прошло, 1 - есть «упало», «отклонён» или слепой тест, 2 - продукт проверить не удалось.`;
@@ -32,8 +34,8 @@ async function load() {
   return { product, dir: join(dirname(path), product.tests ?? "tests") };
 }
 
-function sources(dir) {
-  const files = rest.length ? rest.map((file) => resolve(file)) : readdirSync(dir).filter((name) => /\.ya?ml$/u.test(name)).sort().map((name) => join(dir, name));
+function sources(dir, chosen = rest) {
+  const files = chosen.length ? chosen.map((file) => resolve(file)) : readdirSync(dir).filter((name) => /\.ya?ml$/u.test(name)).sort().map((name) => join(dir, name));
   if (!files.length) throw new Error(`в ${dir} нет тестов`);
   return files.map((path) => ({ name: basename(path).replace(/\.ya?ml$/u, ""), source: readFileSync(path, "utf8") }));
 }
@@ -67,6 +69,21 @@ const commands = {
     try { results = await suite(files, product, { world, jobs: Number(values.jobs), rejected, done: values.json ? undefined : print }); } finally { await product.close?.(world); }
     if (values.json) console.log(JSON.stringify(results, null, 2));
     process.exitCode = results.some((one) => RED.includes(one.verdict)) ? 1 : results.some((one) => one.verdict !== "прошло") ? 2 : 0;
+  },
+  cover: ({ product, dir }) => {
+    const results = rest.length ? rest.flatMap((file) => JSON.parse(readFileSync(file, "utf8"))) : null;
+    const report = cover(product, sources(dir, []).map((file) => file.source), results);
+    if (values.json) return console.log(JSON.stringify(report, null, 2));
+    const list = (title, lines) => { if (lines.length) console.log(`\n${title}`); for (const line of lines) console.log(`    ${line}`); };
+    for (const { title, all, missing, accepted } of report.parts) {
+      console.log(`${missing.length ? "✗" : "✓"} ${title}: проверено ${all - missing.length - accepted.length} из ${all}${accepted.length ? `, с причиной ${accepted.length}` : ""}`);
+      for (const one of missing) console.log(`    ${one}`);
+    }
+    list("пробелы в тестах (gap)", report.gaps);
+    list("есть в прогоне, но нет в outcomes: список отстал от продукта", report.unlisted);
+    list("accepted устарел: это уже проверяют или такого нет", report.stale);
+    if (product.outcomes && !results) console.log(`\nисходы (${Object.keys(product.outcomes).join(", ")}) видны только по прогону: prooftest run --json > run.json, затем prooftest cover run.json`);
+    return null;
   },
   prove: async ({ product, dir }) => {
     for (const { name, source } of sources(dir)) {

@@ -18,9 +18,9 @@ function opposites({ test, product, names, fail }) {
   for (const [name, want] of wants)
     for (const key of Object.keys(want)) {
       const { kind } = names.get(name);
-      const against = product.kinds[kind].expects?.[key]?.against;
-      if (against && !wants.some(([other, one]) => names.get(other).kind === kind && one[against] !== undefined))
-        fail(`then.${name}.${key}`, `${key} пройдёт и на продукте, который вообще не работает`, `добавь рядом ${kind} с ${against}`);
+      const against = [product.kinds[kind].expects?.[key]?.against ?? []].flat(); // Хватит любого из них.
+      if (against.length && !wants.some(([other, one]) => names.get(other).kind === kind && against.some((good) => one[good] !== undefined)))
+        fail(`then.${name}.${key}`, `${key} пройдёт и на продукте, который вообще не работает`, `добавь рядом ${kind} с ${against.join(" или ")}`);
     }
 }
 
