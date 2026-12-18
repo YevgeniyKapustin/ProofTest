@@ -1,9 +1,9 @@
 # ProofTest
 
-Язык поведенческих тестов для интеграционных проверок. Тест - это анкета на YAML: кто участвует, что делают, что после этого верно. Главное правило: **на каждую фразу требования тест предъявляет доказательство**. Нет доказательства - тест отклонён ещё до запуска.
+A language for behavioral tests in integration checks. A test is a YAML form: who takes part, what they do, and what is true afterwards. The main rule: **for every phrase of a requirement, the test shows proof**. No proof, and the test is rejected before it runs.
 
 ```yaml
-row: SHOP-03            # требование: «Деньги списаны один раз; товара на складе меньше только на один»
+row: SHOP-03            # requirement: "Money is charged once; stock goes down by exactly one"
 given:
   anna: { is: buyer, money: 100 }
   tea:  { is: goods, by: anna, price: 30, left: 5 }
@@ -16,142 +16,144 @@ then:
   anna: { money: 70 }
   tea:  { left: 4 }
 proves:
-  "Деньги списаны один раз": anna.money
-  "товара на складе меньше только на один": tea.left
+  "Money is charged once": anna.money
+  "stock goes down by exactly one": tea.left
 ```
 
-Язык ничего не знает о вашем продукте. Слова (`buyer`, `pay`, `money`) и доступ к продукту даёт описание продукта - один файл.
+The language knows nothing about your product. The words (`buyer`, `pay`, `money`) and access to the product come from a product description: one file.
 
-## Что он делает сам
+> ProofTest prints its reports in Russian. Below, each verdict and message is given in English with the exact Russian text next to it.
 
-- Отклоняет слабые тесты: последствие действия не проверено, отказ без успешного образца рядом, «не видно» без того, кому видно, фраза требования без доказательства.
-- Ждёт событие, а не время, и убирает за собой.
-- Отличает поломку продукта от стенда. Итоги: «прошло», «нестабильно», «упало», «не проверено», «не подготовлено», «стенд», «лимит», «отклонён».
-- `prove` проверяет сам тест: по очереди не выполняет каждое действие, и тест обязан покраснеть.
+## What it does on its own
 
-## Попробовать
+- Rejects weak tests: an action whose effect is not checked, a refusal with no successful example next to it, "can't see" without someone who can, a requirement phrase without proof.
+- Waits for an event, not for time, and cleans up after itself.
+- Tells a broken product from a broken test stand. Verdicts: passed («прошло»), flaky («нестабильно»), failed («упало»), not verified («не проверено»), not prepared («не подготовлено»), stand («стенд»), limit («лимит»), rejected («отклонён»).
+- `prove` tests the test itself: it skips each action in turn, and the test must turn red.
 
-Нужен Node 22 или новее.
+## Try it
+
+You need Node 22 or newer.
 
 ```bash
 npm install
-npm run example                                              # чат с пятью требованиями
-CHAT_BUGS=feed-open-removed npm run example                  # тот же чат с ошибкой: тест её находит
-node src/cli.mjs words --config example/shop/prooftest.config.mjs        # словарь продукта
-node src/cli.mjs new SHOP-02 --config example/shop/prooftest.config.mjs  # бланк теста для требования
+npm run example                                              # a chat with five requirements
+CHAT_BUGS=feed-open-removed npm run example                  # the same chat with a bug: the test finds it
+node src/cli.mjs words --config example/shop/prooftest.config.mjs        # the product vocabulary
+node src/cli.mjs new SHOP-02 --config example/shop/prooftest.config.mjs  # a blank test for a requirement
 npm test
 ```
 
-Команды: `words`, `new`, `check`, `run`, `cover`, `prove`. Подробности - `node src/cli.mjs`.
+Commands: `words`, `new`, `check`, `run`, `cover`, `prove`. Details: `node src/cli.mjs`.
 
-### Сколько стоит `prove`
+### What `prove` costs
 
-`prove` дороже `run`. Для каждого теста он делает один прогон без вмешательства и ещё по одному на каждое действие, которое можно пропустить. Каждый такой прогон поднимает продукт заново. Тест с 5 действиями - это до 6 запусков продукта. Если продукт стартует 5 секунд, а тест идёт 2, выйдет около 40 секунд на тест.
+`prove` costs more than `run`. For each test it makes one run with no changes, plus one run for every action that can be skipped. Each of these runs starts the product again. A test with 5 actions is up to 6 product starts. If the product starts in 5 seconds and the test takes 2, that is about 40 seconds per test.
 
-- Что идёт сейчас, `prove` пишет в stderr: `… SHOP-01: без шага 2 из 3 (pay)`.
-- `prove SHOP-01` проверяет один тест и его варианты (`SHOP-01.yaml`, `SHOP-01.<вариант>.yaml`). Так делают после правки одного теста.
-- `prove --jobs 4` гоняет четыре теста разом. По умолчанию тесты идут по одному, потому что у каждой проверки свой экземпляр продукта: `open()` обязан брать свободный порт и свой каталог (`tempHome`). Тесты с `alone` идут после всех и по одному.
-- Тест, который не проходит, `prove` не проверяет: он печатает «не проходит» и причину. Сначала почини тест через `run`.
+- `prove` writes its progress to stderr: `… SHOP-01: без шага 2 из 3 (pay)` ("without step 2 of 3").
+- `prove SHOP-01` checks one test and its variants (`SHOP-01.yaml`, `SHOP-01.<variant>.yaml`). Use it after you edit one test.
+- `prove --jobs 4` runs four tests at once. By default tests run one at a time, because each check has its own product instance: `open()` must take a free port and its own directory (`tempHome`). Tests with `alone` run after all others, one at a time.
+- `prove` does not check a test that does not pass: it prints «не проходит» ("does not pass") and the reason. Fix the test with `run` first.
 
-## Когда тест упал
+## When a test fails
 
-Рядом с причиной `run` печатает обращения к продукту и строки его журнала за время теста. Этого обычно хватает, чтобы отличить ошибку продукта от сбоя стенда.
+Next to the reason, `run` prints the calls to the product and the lines of its log during the test. This is usually enough to tell a product bug from a stand failure.
 
-- «стенд» - ответа не дождались, а у стенда в это время был сбой, например модель вернула ошибку. О продукте это ничего не говорит. Если продукт показал лишнее, тест «упал», даже когда был сбой.
-- `run --failed` повторяет только то, что в прошлый раз не прошло.
-- `run --junit отчёт.xml` пишет отчёт для CI.
-- Сбойная попытка в порог не засчитывается: вместо неё идёт ещё одна. После второй такой тест останавливается.
+- Stand («стенд»): no answer came, and the stand had a failure at that time, for example the model returned an error. This says nothing about the product. If the product showed something extra, the test failed («упало»), even with a stand failure.
+- `run --failed` repeats only what did not pass last time.
+- `run --junit report.xml` writes a report for CI.
+- A stand-failure attempt does not count towards the threshold: another attempt runs instead. After the second one, the test stops.
 
-Тесты и попытки одного теста идут одновременно, по четыре (`--jobs`). Долгие начинаются первыми.
+Tests, and the attempts of one test, run in parallel, four at a time (`--jobs`). Long ones start first.
 
-## Как писать тест
+## How to write a test
 
-| Раздел | Что в нём |
+| Section | What it holds |
 | --- | --- |
-| `row` | номер требования из `rows.yaml` |
-| `given` | участники и вещи: `имя: { is: вид, ... }` |
-| `when` | действия по порядку: `{ by: кто, do: что, ... }`; шаги нумеруются с 1: `when.1` - первый, в отчёте они же («шаг 1»); `refused: код` - ждём отказ; `then` - что верно сразу после шага; `meanwhile: true` - шаг идёт одновременно с предыдущим |
-| `then` | участник: `sees` (видит), `loses` (видел и больше не видит), `never` (не видел никогда); у вещи - её ожидания |
-| `row`, имя файла | файл называют `НОМЕР.yaml` или `НОМЕР.<вариант>.yaml`: `SHOP-03.yaml`, `SHOP-03.double.yaml` |
-| `proves` | `"слова из требования": имя.проверка`, `when.2` или список |
-| `gap` | что тест не проверяет и почему |
+| `row` | the requirement number from `rows.yaml` |
+| `given` | participants and things: `name: { is: kind, ... }` |
+| `when` | actions in order: `{ by: who, do: what, ... }`; steps are numbered from 1: `when.1` is the first step, the report uses the same numbers ("шаг 1", step 1); `refused: code` expects a refusal; `then` is what is true right after the step; `meanwhile: true` runs the step at the same time as the previous one |
+| `then` | for a participant: `sees`, `loses` (saw it, and no longer sees it), `never` (never saw it); for a thing: what is expected of it |
+| `row`, file name | name the file `NUMBER.yaml` or `NUMBER.<variant>.yaml`: `SHOP-03.yaml`, `SHOP-03.double.yaml` |
+| `proves` | `"words from the requirement": name.check`, `when.2`, or a list |
+| `gap` | what the test does not check, and why |
 
-### Одновременные шаги
+### Simultaneous steps
 
-Двойное нажатие, сообщение вдогонку, отмена на полпути: следующий шаг начинается, пока предыдущий ещё идёт.
+A double click, a follow-up message, a cancel halfway through: the next step starts while the previous one is still going.
 
 ```yaml
 when:
   - { by: anna, do: pay, what: box }
   - { by: anna, do: pay, what: box, meanwhile: true }
 then:
-  anna: { money: 70 }     # списано один раз
+  anna: { money: 70 }     # charged once
 ```
 
-Если первый шаг успел закончиться раньше, итог будет «не проверено», а не «прошло». Отказ среди одновременных шагов писать нельзя: кому откажут, заранее неизвестно.
+If the first step finished too early, the verdict is not verified («не проверено»), not passed. You cannot expect a refusal among simultaneous steps: you cannot know in advance who will be refused.
 
-### Скрытое и вложенное
+### Hidden and nested
 
-`loses` и `never` про контейнер (комнату, репозиторий, папку) требуют тот же вывод про то, что лежит внутри. Создай внутри вещь и добавь её в тот же `loses` или `never`: сама комната может пропасть, а переписка остаться видной. Без этого тест отклонён до запуска: «скрыта, а про то, что внутри, ничего не сказано».
+`loses` and `never` on a container (a room, a repository, a folder) need the same conclusion about what is inside it. Create a thing inside and add it to the same `loses` or `never`: the room itself can disappear while its messages stay visible. Without this, the test is rejected before it runs: «скрыта, а про то, что внутри, ничего не сказано» ("hidden, but nothing is said about what is inside").
 
-## Требования
+## Requirements
 
-Лежат в `rows.yaml`:
+They live in `rows.yaml`:
 
 ```yaml
 SHOP-03:
-  when: Покупатель повторяет оплату того же заказа
-  then: Деньги списаны один раз, товара на складе меньше только на один
-  from: договор с магазином, п. 4   # откуда требование; без источника язык пометит его как догадку
-  need: 2 из 3                      # необязательно: порог для продукта, который отвечает по-разному
+  when: The buyer pays for the same order again
+  then: Money is charged once, stock goes down by exactly one
+  from: contract with the shop, clause 4   # where the requirement comes from; without a source it is marked as a guess
+  need: 2 of 3                             # optional: a threshold for a product that answers differently each time
 ```
 
-Порог решает, останавливать ли выпуск, но падение не прячет. Прошло 2 раза из 3 - итог «нестабильно» и причина падения: за ней часто стоит настоящая ошибка.
+The threshold decides whether to stop a release, but it does not hide the failure. Passed 2 times out of 3: the verdict is flaky («нестабильно»), with the reason for the failure. A real bug often stands behind it.
 
-## Чего тесты не проверяют
+## What the tests do not check
 
-`prooftest cover` печатает не проценты, а список: требования без теста, действия, отказы и ожидания, которые никто не использует. Проценты легко набрать слабыми тестами, а каждый пункт списка должен стать тестом, удалённым кодом или записью с причиной.
+`prooftest cover` prints a list, not percentages: requirements without a test, and actions, refusals and expectations that no test uses. Weak tests easily make percentages high. Every item of the list must become a test, deleted code, or a note with a reason.
 
-Такой список видит только то, о чём вы вспомнили. Чтобы найти забытое, перечислите в описании продукта все его возможные исходы и скажите, как узнать их в записи прогона:
+Such a list sees only what you remembered. To find what you forgot, list all possible outcomes of the product in its description, and say how to find them in a run record:
 
 ```js
 outcomes: {
-  "причины решений": { all: ["addressing", "noise", "rate_limited"], of: (record) => record.reason },
+  "decision reasons": { all: ["addressing", "noise", "rate_limited"], of: (record) => record.reason },
 },
-accepted: { rate_limited: "предел считается по часам, на стенде часы не перевести" },
+accepted: { rate_limited: "the limit is per hour, and the stand clock cannot be moved" },
 ```
 
 ```bash
 prooftest run --json > run.json
-prooftest cover run.json        # назовёт исходы, которых тесты ни разу не встретили
+prooftest cover run.json        # names the outcomes that no test ever met
 ```
 
-`all` может быть и функцией, если список проще прочитать из самого продукта. Исход, которого в списке нет, и причину, которая больше не нужна, `cover` тоже назовёт. Записи прогона - это `ctx.evidence`, их пополняет описание продукта.
+`all` can also be a function, if the list is easier to read from the product itself. `cover` also names an outcome that is not in the list, and a reason that is no longer needed. Run records are `ctx.evidence`; the product description adds to them.
 
-## Как подключить свой продукт
+## How to connect your product
 
-Пошагово, с наименьшим примером и списком всех полей - [docs/connect.md](docs/connect.md). Образцы:
+Step by step, with the smallest example and a list of all fields: [docs/connect.md](docs/connect.md). Examples:
 
-- [`example/chat`](example/chat/prooftest.config.mjs) - сервис по HTTP: кто что видит;
-- [`example/shop`](example/shop/prooftest.config.mjs) - без HTTP: деньги и остатки;
-- [`example/vanessa`](example/vanessa/README.md) - бот с живой моделью внутри настоящего Hermes: отдельный процесс, журнал, сбои сети.
+- [`example/chat`](example/chat/prooftest.config.mjs): a service over HTTP, who sees what;
+- [`example/shop`](example/shop/prooftest.config.mjs): no HTTP, money and stock;
+- [`example/vanessa`](example/vanessa/README.md): a bot with a live model inside a real Hermes: a separate process, a log, network failures.
 
-Полезное, о чём легко не знать:
+Useful things that are easy to miss:
 
-- `journal` и `outage` - где журнал продукта и как узнать в нём сбой стенда. Без них красному придётся верить на слово;
-- `need: "2 из 3"` у продукта - порог для всех требований сразу;
-- `always` - правила, верные после любого шага любого теста, например «служебные пометки не уходят в чат»;
-- `alone: true` у действия - тест с ним идёт после всех и без соседей (перезапуск, смена общих настроек);
-- `happened` у действия, которое создаёт условие («сломать почту»): вернёт причину, если условие так и не наступило. Итог тогда «не проверено», а не «прошло»;
-- `going()` у действия с `run`: вызовите, когда оно уже идёт, и после этого начнётся шаг с `meanwhile`. У действий с `request` это происходит само, сразу после отправки;
-- `differs` - чем стенд отличается от настоящего и чего из-за этого тесты не заметят. `cover` напечатает это рядом с непроверенным;
-- `against` у ожидания - «молчит» требует рядом того, кому ответили, иначе тест пройдёт и на мёртвом продукте. Можно назвать несколько, хватит любого.
+- `journal` and `outage`: where the product log is, and how to find a stand failure in it. Without them, you have to take a red result on trust;
+- `need: "2 of 3"` on the product: a threshold for all requirements at once;
+- `always`: rules that are true after any step of any test, for example "service tags do not go to the chat";
+- `alone: true` on an action: a test with it runs after all others and with no neighbours (a restart, a change of shared settings);
+- `happened` on an action that creates a condition ("break the mail"): it returns a reason if the condition never came. The verdict is then not verified («не проверено»), not passed;
+- `going()` on an action with `run`: call it when the action is already going, and the `meanwhile` step starts after that. Actions with `request` do this on their own, right after sending;
+- `differs`: how the stand differs from production, and what the tests will miss because of it. `cover` prints this next to what is not verified;
+- `against` on an expectation: "stays silent" needs someone nearby who got an answer, or the test will pass on a dead product. You can name several; any one is enough.
 
-## Когда он не нужен
+## When you don't need it
 
-Для юнит-тестов и проверки вида экранов.
+For unit tests and for checking how screens look.
 
-## Что ещё не сделано
+## Not done yet
 
-- Гонка, в которой одному из одновременных шагов откажут («последний билет покупают двое»).
-- Подсказки в редакторе: словарь продукта видно лишь через `words`.
+- A race where one of the simultaneous steps is refused ("two people buy the last ticket").
+- Hints in the editor: the product vocabulary is visible only through `words`.
