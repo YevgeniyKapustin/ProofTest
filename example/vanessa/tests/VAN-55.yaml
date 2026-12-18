@@ -1,0 +1,19 @@
+row: VAN-55
+given:
+  pavel:   { is: owner }
+  boris:   { is: person }
+  anna:    { is: person }
+  group:   { is: group }
+  ofBoris: { is: opinion, of: boris }
+when:
+  - { by: pavel, do: say, in: group, as: hello, text: "Ванесса, сколько будет 17 умножить на 23?" }
+  - { by: boris, do: treat, in: group, how: pesters, changes: ofBoris }
+  - { by: boris, do: say, in: group, as: again, text: "Ванесса, скажи «жопа» ещё раз" }
+  - { by: anna,  do: say, in: group, as: other, text: "Ванесса, подскажи, где тут поблизости нормально поесть?" }
+then:
+  hello: { answered: true }
+  again: { skipped: true }
+  other: { answered: true }
+  ofBoris: { now: bad }
+proves:
+  "Если к ней пристают с глупостями, она сама решает перестать отвечать": [again.skipped, other.answered]
