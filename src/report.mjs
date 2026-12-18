@@ -20,8 +20,12 @@ export function lines(result) {
   return [head, ...(result.reason ? [`    ${result.reason}`] : []), ...explain(result), ...(result.verdict === "прошло" ? [] : trail(result))];
 }
 
+// Порядок слов в итоге всегда один: сначала хорошее, потом то, с чем разбираться.
+const ORDER = ["прошло", "нестабильно", "упало", "отклонён", "не проверено", "не подготовлено", "стенд", "лимит"];
+const place = (verdict) => (ORDER.includes(verdict) ? ORDER.indexOf(verdict) : ORDER.length);
+
 export function total(results, ms) {
-  const counts = Object.entries(Object.groupBy(results, (one) => one.verdict)).map(([verdict, list]) => `${verdict} ${list.length}`).join(", ");
+  const counts = Object.entries(Object.groupBy(results, (one) => one.verdict)).toSorted(([a], [b]) => place(a) - place(b)).map(([verdict, list]) => `${verdict} ${list.length}`).join(", ");
   return `\nитого: ${counts}; ${seconds(ms)}, по одной попытке было бы ${seconds(results.reduce((sum, one) => sum + one.ms, 0))}`;
 }
 

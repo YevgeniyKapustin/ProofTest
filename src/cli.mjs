@@ -9,7 +9,7 @@ import { cover } from "./cover.mjs";
 import { lastRun, longestFirst, rememberRun } from "./last.mjs";
 import { prove } from "./prove.mjs";
 import { explain, GREEN, junit, lines, RED, total } from "./report.mjs";
-import { suite } from "./suite.mjs";
+import { isAlone, suite } from "./suite.mjs";
 import { words } from "./words.mjs";
 
 const HELP = `prooftest <команда> [файлы] [--config prooftest.config.mjs]
@@ -20,7 +20,8 @@ const HELP = `prooftest <команда> [файлы] [--config prooftest.config
   run [файлы]       запустить; --jobs N разом (4), --times N раз всё подряд (1),
                     --failed - только то, что в прошлый раз не прошло, --json, --junit файл - отчёт для CI
   cover [прогоны]   чего тесты не проверяют; прогоны - файлы, которые напечатал run --json
-  prove [файлы]     по очереди не выполнять каждое действие: тест обязан покраснеть
+  prove [файлы]     по очереди не выполнять каждое действие: тест обязан покраснеть;
+                    дорого: тест гоняется заново на каждый шаг; --jobs N тестов разом (1); можно назвать строку: prove SHOP-01
 
 Код выхода: 0 - всё прошло, 1 - есть «упало», «отклонён» или слепой тест, 2 - продукт проверить не удалось.
 «Нестабильно» (порог взят, но бывает и падение) код не меняет.`;
@@ -40,8 +41,16 @@ async function load() {
   return { product, dir: join(dirname(path), product.tests ?? "tests") };
 }
 
+// Назвали строку (SHOP-01) - берём её тест и все его варианты: SHOP-01.yaml, SHOP-01.<вариант>.yaml.
+function named(dir, file) {
+  const exact = [file, join(dir, `${file}.yaml`)].find(existsSync);
+  if (exact) return [exact];
+  const variants = existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith(`${file}.`) && /\.ya?ml$/u.test(name)).sort().map((name) => join(dir, name)) : [];
+  return variants.length ? variants : [file];
+}
+
 function sources(dir, chosen = rest) {
-  const files = chosen.length ? chosen.map((file) => [file, join(dir, `${file}.yaml`)].find(existsSync) ?? file).map((file) => resolve(file)) : readdirSync(dir).filter((name) => /\.ya?ml$/u.test(name)).sort().map((name) => join(dir, name));
+  const files = chosen.length ? chosen.flatMap((file) => named(dir, file)).map((file) => resolve(file)) : readdirSync(dir).filter((name) => /\.ya?ml$/u.test(name)).sort().map((name) => join(dir, name));
   if (!files.length) throw new Error(`в ${dir} нет тестов`);
   return files.map((path) => ({ name: basename(path).replace(/\.ya?ml$/u, ""), source: readFileSync(path, "utf8") }));
 }
@@ -98,12 +107,22 @@ const commands = {
     return null;
   },
   prove: async ({ product, dir }) => {
-    for (const { name, source } of sources(dir)) {
-      const { proven, blind } = await prove(source, product, async () => product.open?.());
-      console.log(`${proven ? "✓ каждое действие важно" : "✗ слеп"}  ${name}`);
-      for (const one of blind) console.log(`    ${one}`);
+    const files = sources(dir);
+    // По умолчанию по одному: каждая проверка поднимает продукт заново, и общий порт или каталог в open() сделал бы параллель опасной.
+    const jobs = Math.max(1, Number(values.jobs ?? 1));
+    const start = performance.now();
+    const one = async ({ name, source }) => {
+      const { proven, failing, blind } = await prove(source, product, async () => product.open?.(), (what) => console.error(`  … ${name}: ${what}`));
+      console.log(`${proven ? "✓ каждое действие важно" : failing ? "✗ не проходит" : "✗ слеп"}  ${name}`);
+      for (const line of blind) console.log(`    ${line}`);
       if (!proven) process.exitCode = 1;
-    }
+    };
+    // У каждой проверки свой экземпляр продукта, поэтому тесты идут разом. Тесты с alone - после всех и по одному.
+    const alone = files.filter((file) => isAlone(file, product));
+    const queue = files.filter((file) => !alone.includes(file));
+    await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await one(next); }));
+    for (const file of alone) await one(file);
+    console.error(`проверено ${files.length} за ${((performance.now() - start) / 1000).toFixed(0)} с`);
   },
 };
 

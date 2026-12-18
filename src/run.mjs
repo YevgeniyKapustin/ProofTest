@@ -166,7 +166,10 @@ async function perform({ ctx }, action, live, at) {
   const response = await sent;
   const right = action.ok ? response.status === action.ok : response.status >= 200 && response.status < 300;
   if (!right) red(`${at}: ответ ${response.status} ${ctx.code(response) ?? ""}, ожидался ${action.ok ?? "успех"}`, { absent: true });
-  return action.done?.(response, live, ctx, at);
+  // done может вернуть объект: он дописывается к созданному (step.made) или к самому шагу.
+  const kept = await action.done?.(response, live, ctx, at);
+  if (kept && Object.getPrototypeOf(kept) === Object.prototype) Object.assign(live.made ?? live, kept);
+  return kept;
 }
 
 // Кто теперь что видит: по этому решаем, чьё «раньше видел» пора проверить.
@@ -257,7 +260,10 @@ async function judge(env) {
 // Что есть: видимое участникам и ожидания вещей.
 async function confirm(env, then, at = "") {
   const { product, ctx } = env;
-  await shown(env, pairs(env, "sees", then), (actor, item, places) => `${at}${actor.label} не видит «${item.label}»: ${places.join(", ")}`);
+  const sees = pairs(env, "sees", then);
+  await shown(env, sees, (actor, item, places) => `${at}${actor.label} не видит «${item.label}»: ${places.join(", ")}`);
+  // Увидел - значит видел раньше: после последнего шага observe уже не идёт, и без этого потеря «не доказана», хотя видно было.
+  for (const [actor, item] of sees) env.ever.add(`${actor.label}/${item.label}`);
   for (const [name, want] of Object.entries(then)) {
     const item = ctx.items.get(name);
     const { expects = {} } = product.kinds[item.kind];

@@ -2,7 +2,7 @@
 import { check } from "./check.mjs";
 import { repeat } from "./repeat.mjs";
 
-const isAlone = ({ source }, product) => check(source, product).test?.when?.some?.((step) => product.actions[step?.do]?.alone);
+export const isAlone = ({ source }, product) => check(source, product).test?.when?.some?.((step) => product.actions[step?.do]?.alone);
 
 export async function suite(files, product, { world, jobs = 4, rejected = () => null, done = () => {} }) {
   const results = [];

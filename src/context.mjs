@@ -7,6 +7,8 @@ export class Verdict extends Error {
     this.verdict = verdict;
   }
 }
+// Участник из теста подписан своим именем в given. У служебного (стендового) входа подписи нет: берём его name.
+export const who = (actor) => actor.label ?? actor.name ?? "служебный вход";
 export const stop = (verdict, message) => { throw new Verdict(verdict, message); };
 // absent - не дождались того, что должно было появиться. Такое бывает и от сбоя стенда, а лишнее, что продукт показал, - нет.
 export const red = (message, { absent = false } = {}) => { throw Object.assign(new Verdict("упало", message), { absent }); };
@@ -39,7 +41,7 @@ export function createContext(product, world) {
     call: (actor, [method, path, body]) => call(product, ctx, actor, { method, path, body }),
     must: async (actor, request, status) => {
       const response = await ctx.call(actor, request);
-      if (status ? response.status !== status : !ok(response.status)) red(`${actor.label}: ${answered(ctx, request, response)}, ожидался ${status ?? "успех"}`, { absent: true });
+      if (status ? response.status !== status : !ok(response.status)) red(`${who(actor)}: ${answered(ctx, request, response)}, ожидался ${status ?? "успех"}`, { absent: true });
       return response.body;
     },
     until: async (ready, late, waitMs = product.timing.seenMs) => {
@@ -64,7 +66,7 @@ export function createContext(product, world) {
     moment: () => {
       const memo = new Map();
       return { ...ctx, read: (actor, path, closed) => {
-        const key = `${actor.label} ${path}`;
+        const key = `${who(actor)} ${path}`;
         if (!memo.has(key)) memo.set(key, ctx.call(actor, ["GET", path]));
         return memo.get(key).then((response) => opened(product, ctx, actor, path, closed, response));
       } };
@@ -78,7 +80,7 @@ const answered = (ctx, [method, path], response) => `${method} ${path.split("?")
 
 async function call(product, ctx, actor, request) {
   const what = `${request.method} ${request.path.split("?")[0]}`;
-  const said = `${actor.label}: ${what}`;
+  const said = `${who(actor)}: ${what}`;
   let response;
   try {
     response = await product.request(actor, request, ctx.world);
@@ -108,10 +110,10 @@ const usual = (status) => (status === 429 ? "лимит" : [502, 503, 504].inclu
 function opened(product, ctx, actor, path, closed, response) {
   if (ok(response.status)) return response.body;
   if (closed && [closed].flat().includes(ctx.code(response))) {
-    refusalForm(product, ctx, actor, ["GET", path], response, `${actor.label} читает ${path.split("?")[0]}`);
+    refusalForm(product, ctx, actor, ["GET", path], response, `${who(actor)} читает ${path.split("?")[0]}`);
     return null;
   }
-  return red(`${actor.label}: ${answered(ctx, ["GET", path], response)}, ожидался успех`);
+  return red(`${who(actor)}: ${answered(ctx, ["GET", path], response)}, ожидался успех`);
 }
 
 // Значение целиком, а не кусок другого: номер 5 не виден в числе 15.

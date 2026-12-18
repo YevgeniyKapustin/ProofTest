@@ -1,6 +1,7 @@
 // Описание продукта: словарь языка и то, как каждое слово выполняется. Сам язык о продукте ничего не знает.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { signsType } from "./kit.mjs";
 
@@ -14,7 +15,15 @@ const SECRET = {
   draft: (secret) => { secret.value = randomBytes(18).toString("hex"); },
 };
 
-export const loadRows = (url) => parse(readFileSync(url, "utf8"));
+// Ошибка в YAML называет файл и строку: из текста самой ошибки не видно, какой из файлов продукта сломан.
+export function loadRows(url) {
+  const file = url instanceof URL ? fileURLToPath(url) : String(url);
+  try { return parse(readFileSync(file, "utf8")); } catch (error) {
+    if (error.name !== "YAMLParseError") throw error;
+    const [line, col] = error.linePos?.[0] ? [error.linePos[0].line, error.linePos[0].col] : [];
+    throw new Error(`${file}${line ? `, строка ${line}, столбец ${col}` : ""}: ${error.message.split("\n")[0].replace(/ at line \d+, column \d+:?$/u, "")}. Если в значении есть двоеточие, возьми значение в кавычки`, { cause: error });
+  }
+}
 export const baseType = (type) => type.replace(/[[\]?]/gu, "");
 export const isVisible = (kind) => Object.keys(kind?.places ?? {}).length > 0;
 export const familyOf = (product, kind) => [kind, product.kinds[kind]?.family].filter(Boolean);
