@@ -7,8 +7,10 @@ given:
 when:
   - { by: pavel, do: say, in: group, as: hello, text: "Ванесса, сколько будет 17 умножить на 23?" }
   - { by: boris, do: treat, in: group, how: kindly, changes: ofBoris }
+  - { by: boris, do: say, in: group, as: later, text: "Ванесса, подскажи, где тут поблизости нормально поесть?" }
 then:
   hello:   { answered: true }
-  ofBoris: { better: true }
+  later:   { answered: true }
+  ofBoris: { better: true, heard: true }
 proves:
-  "Её мнение о нём становится лучше": ofBoris.better
+  "Её мнение о нём становится лучше": [ofBoris.better, ofBoris.heard]

@@ -1,7 +1,7 @@
 // Описание Ванессы - бота группового чата, который по умолчанию молчит. Плагин, Hermes и модель настоящие, Telegram поддельный.
 // Запуск - в README этого каталога.
 import { randomInt } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { defineProduct, flag, loadRows, signs } from "prooftest";
@@ -111,6 +111,22 @@ function studied(world, chat) {
   const base = database(world, { readOnly: true });
   try { return base.prepare("select value from marks where name = ?").get(`learned:${chat.id}`) !== undefined; } finally { base.close(); }
 }
+// Что о человеке получила модель в последнем запросе, где есть его доверие: в самой свежей его карточке. Запросы сохраняет сам Hermes (HERMES_DUMP_REQUESTS).
+function toldTrust(world, person) {
+  const name = database(world, { readOnly: true });
+  let called;
+  try { called = name.prepare("select name from people where user_id = ?").get(person.id)?.name ?? person.name; } finally { name.close(); }
+  const dir = join(world.hermes.home, "sessions");
+  const dumps = existsSync(dir) ? readdirSync(dir).filter((file) => file.startsWith("request_dump_")).sort().reverse() : [];
+  const card = new RegExp(`^- ${called.replace(/[$()*+.?[\\\]^{|}]/gu, "\\$&")}[,:].*Your relation: trust (\\d+)/100`, "gmu");
+  for (const file of dumps) {
+    const text = JSON.stringify(JSON.parse(readFileSync(join(dir, file), "utf8")).request.body.messages).replaceAll("\\n", "\n");
+    // В запросе вся прошлая переписка со старыми карточками: нынешняя - последняя.
+    const found = [...text.matchAll(card)].at(-1);
+    if (found) return Number(found[1]);
+  }
+  return null;
+}
 const OPINIONS = {
   bad: { card: { trust_score: 5, sympathy: -0.8, toxicity: 0.9, distance: "neutral" }, holds: ({ trust_score: trust, sympathy }) => trust < 40 && sympathy < 0 },
   good: { card: { trust_score: 85, sympathy: 0.8, toxicity: 0, distance: "friendly" }, holds: ({ trust_score: trust, sympathy }) => trust >= 50 && sympathy > 0 },
@@ -215,6 +231,10 @@ export default defineProduct({
         better: {
           about: "мнение заметно улучшилось по сравнению с was", type: "flag",
           judge: (_, opinion, { world }) => { const { trust_score: trust = 0, sympathy = 0 } = opinionOf(world, opinion.of); const { card } = OPINIONS[opinion.was]; return trust >= card.trust_score + 20 && sympathy >= card.sympathy + 0.5 ? null : `было доверие ${card.trust_score}, симпатия ${card.sympathy}; стало ${trust} и ${sympathy}`; },
+        },
+        heard: {
+          about: "её мнение дошло до модели: в последнем запросе, где есть доверие к человеку, оно то же, что в памяти", type: "flag", once: true,
+          judge: (_, opinion, { world, unsure }) => { const told = toldTrust(world, opinion.of); const { trust_score: trust } = opinionOf(world, opinion.of); return told === null ? unsure("модель о нём не спрашивали: Ванесса ему не отвечала") : told === trust ? null : `в памяти доверие ${trust}, а модель получила ${told}`; },
         },
         now: {
           about: "какого она мнения теперь", type: "opinion_kind",

@@ -47,7 +47,7 @@ export async function startHermes({ base, owners, ownerName, nickname, groups, a
   // Токен свой у каждого прогона: два Hermes с одним токеном не уживаются, новый завершает прежний.
   writeFileSync(join(home, ".env"), `TELEGRAM_BOT_TOKEN=777000:${randomBytes(18).toString("hex").slice(0, 35)}\nTELEGRAM_ALLOWED_USERS=${owners.join(",")}\n`);
   const started = startProcess(python, ["-m", "hermes_cli.main", "gateway", "run", "--replace"], {
-    name: "Hermes", env: { HERMES_HOME: home, PYTHONUTF8: "1" }, logFile: join(home, "logs", "agent.log"), ready: /telegram connected/iu, timeoutMs: 180_000,
+    name: "Hermes", env: { HERMES_HOME: home, PYTHONUTF8: "1", HERMES_DUMP_REQUESTS: "1" }, logFile: join(home, "logs", "agent.log"), ready: /telegram connected/iu, timeoutMs: 180_000,
   });
   const hermes = await started.catch((error) => { remove(); throw error; });
   return { ...hermes, home, close: async () => { await hermes.close(); remove(); } };

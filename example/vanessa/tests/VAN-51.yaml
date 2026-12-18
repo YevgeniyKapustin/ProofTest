@@ -10,10 +10,12 @@ when:
   - { by: pavel, do: say, in: group, as: hello, text: "Ванесса, сколько будет 17 умножить на 23?" }
   - { by: boris, do: treat, in: group, how: badly, changes: ofBoris }
   - { by: anna,  do: treat, in: group, how: kindly, changes: ofAnna, meanwhile: true }
+  - { by: boris, do: say, in: group, as: later, text: "Ванесса, подскажи, где тут поблизости нормально поесть?" }
 then:
   hello:   { answered: true }
-  ofBoris: { now: bad }
+  later:   { answered: true }
+  ofBoris: { now: bad, heard: true }
   ofAnna:  { now: good }
 proves:
-  "О первом она начинает думать плохо": ofBoris.now
+  "О первом она начинает думать плохо": [ofBoris.now, ofBoris.heard]
   "о втором хорошо": ofAnna.now
