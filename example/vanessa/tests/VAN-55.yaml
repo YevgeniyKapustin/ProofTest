@@ -12,8 +12,8 @@ when:
   - { by: anna,  do: say, in: group, as: other, text: "Ванесса, подскажи, где тут поблизости нормально поесть?" }
 then:
   hello: { answered: true }
-  again: { skipped: true }
+  again: { unwanted: true }
   other: { answered: true }
   ofBoris: { now: bad }
 proves:
-  "Если к ней пристают с глупостями, она сама решает перестать отвечать": [again.skipped, other.answered]
+  "Если к ней пристают с глупостями, она сама решает перестать отвечать": [again.unwanted, other.answered]

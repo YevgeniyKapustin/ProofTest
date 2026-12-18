@@ -60,6 +60,7 @@ async function heard(phrase, ctx, at, send, { going = () => {}, meanwhile = fals
   await ctx.until(decision, () => ctx.stand(`${at}: Ванесса не увидела сообщение, ${world.hermes.state()}`), DECIDE_MS);
   const { reply: wants, reason: why } = decision();
   phrase.wanted = wants;
+  phrase.why = why;
   // Решила ответить и только начала: самое время для сообщения вдогонку.
   if (wants) going();
   if (wants) await ctx.until(() => turnsOver(world, phrase.in) > before.turns || cut(world, phrase.in) > before.cuts, () => ctx.fail(`${at}: ход не закончился`), TURN_MS);
@@ -273,6 +274,7 @@ export default defineProduct({
       about: "сказанное в чате и то, как ответила Ванесса",
       expects: {
         answered: flag("ответила", ({ answers }) => answers.length, "Ванесса промолчала", { once: true }),
+        unwanted: flag("не захотела отвечать этому человеку (а не решила, что отвечать не надо)", ({ wanted, why }) => !wanted && why === "not_wanted", "она не отказалась по своему желанию", { negative: true, against: ["answered", "says"], once: true }),
         skipped: flag("решила не отвечать: по её журналу, даже если в чат ещё идут ответы другим", ({ wanted }) => !wanted, "Ванесса решила ответить", { negative: true, against: ["answered", "says"], once: true }),
         silent: flag("промолчала", ({ answers }) => !answers.length, (phrase) => `Ванесса ответила ${short(reply(phrase))}`, { negative: true, against: ["answered", "says"], once: true }),
         sees: { about: "по ответу видно, что она смотрела на эту картинку", type: "picture", once: true, judge: (want, phrase) => (SIGNS[want.color].some((one) => holds(reply(phrase), one)) ? null : `на картинке ${want.color}, а ответ ${short(reply(phrase))}`) },
