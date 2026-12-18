@@ -2,7 +2,8 @@
 export const RED = ["упало", "отклонён"];
 export const GREEN = ["прошло", "нестабильно"];
 
-const seconds = (ms) => (ms < 60_000 ? `${(ms / 1000).toFixed(1)} с` : `${Math.floor(ms / 60_000)} мин ${Math.round((ms % 60_000) / 1000)} с`);
+// Сначала округляем до секунд, иначе 299,6 с дают «4 мин 60 с».
+const seconds = (ms) => { if (ms < 60_000) return `${(ms / 1000).toFixed(1)} с`; const whole = Math.round(ms / 1000); return `${Math.floor(whole / 60)} мин ${whole % 60} с`; };
 const mark = (verdict) => (verdict === "прошло" ? "✓" : verdict === "нестабильно" ? "~" : RED.includes(verdict) ? "✗" : "?");
 const flat = (value) => (value && typeof value === "object" ? Object.entries(value).map(([key, one]) => `${key}: ${Array.isArray(one) ? one.join(" | ") || "-" : flat(one)}`).join(", ") : String(value));
 

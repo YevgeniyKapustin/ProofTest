@@ -130,3 +130,10 @@ test("в отказе чужое значение ищут целиком: но�
   assert.throws(refused('{"code":"no","order":5}'), /в отказе видны данные «box»/u);
   assert.throws(refused('{"code":"no","about":"Чай (зелёный)"}'), /в отказе видны данные «box»/u);
 });
+
+test("время не бывает «60 с»: секунды округляются до минут", async () => {
+  const { total } = await import("../src/report.mjs");
+  const line = total([{ verdict: "прошло", ms: 299_600 }], 299_600);
+  assert.match(line, /5 мин 0 с/u);
+  assert.doesNotMatch(line, /60 с/u);
+});
