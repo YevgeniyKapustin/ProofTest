@@ -1,31 +1,31 @@
-# Что язык получил от тестов Ванессы
+# What the language got from the Vanessa tests
 
-54 сценария для бота с живой моделью показали, чего языку не хватало. Всё из списка сделано.
+54 scenarios for a bot with a live model showed what the language was missing. Everything on the list is done.
 
-| Что мешало | Что теперь |
+| What got in the way | What there is now |
 | --- | --- |
-| Ответ модели случаен: один прогон ничего не доказывает | порог `need: 2 из 3`, итог один на тест, лишних попыток нет |
-| Догадку автора теста не отличить от правила хозяина. «В личке отвечает на всё» автор понял буквально и счёл ошибкой верное молчание | поле `from` у требования, без него - пометка |
-| Перезапуск Hermes задевал соседние тесты | `alone: true` у действия |
-| Негде записать правило, верное для любого ответа | `always` в описании продукта |
-| Проверка сразу после шага не засчитывалась | засчитывается |
-| «Молчит» проходило и на мёртвом боте | `against` у ожидания |
-| 31 требование из 31 было с тестом, а половина причин промолчать ни разу не встретилась | `cover`: список непроверенного, в том числе исходов самого продукта |
-| «Прошло 2 раза из 3» было зелёным, а за одним падением стояла ошибка: бот терял вопросы | итог «нестабильно» с причиной падения |
-| «Пока он отвечает» языком не выразить, приходилось писать отдельное действие | `meanwhile: true` у шага |
-| Тест «решающая модель сломалась» проходил, хотя сбой не случился | `happened` у действия: условия не было - «не проверено» |
-| Стенд запускал бота не с теми настройками, что настоящий установщик | `differs`: список отличий печатает `cover` |
-| Битый ответ продукта при подготовке считался «не подготовлено» | это «упало» |
-| Красному нельзя было верить, пока не прочитаешь журнал бота | рядом с падением - обращения и строки журнала за время теста |
-| Модель вернула ошибку, бот промолчал, тест «упал» | `outage`: не дождались, а у стенда сбой - итог «стенд», попытка в порог не идёт |
-| Три попытки шли одна за другой, и прогон был долгим | попытки идут разом, долгие тесты начинаются первыми, `--failed` повторяет только непрошедшее |
-| Запуск Hermes, временный дом и признаки в тексте занимали сотню строк описания | готовые `startProcess`, `tempHome`, `signs`, `flag`, `ctx.still` |
+| A model's answer is random: one run proves nothing | the threshold `need: 2 of 3`, one verdict per test, no extra attempts |
+| A test author's guess could not be told from the owner's rule. The author read "In private messages she answers everything" literally and took a correct silence for a bug | the `from` field on a requirement; without it, the requirement is marked |
+| A Hermes restart affected neighbouring tests | `alone: true` on an action |
+| There was no place to write a rule that is true for any answer | `always` in the product description |
+| A check right after a step did not count | it counts |
+| "Stays silent" passed on a dead bot too | `against` on an expectation |
+| 31 of 31 requirements had a test, but half of the reasons to stay silent were never met | `cover`: a list of what is not checked, including the product's own outcomes |
+| "Passed 2 times out of 3" was green, but behind the one failure there was a bug: the bot lost questions | the verdict flaky («нестабильно») with the reason for the failure |
+| "While he is answering" could not be said in the language, a separate action was needed | `meanwhile: true` on a step |
+| The test "the deciding model broke" passed, though the failure did not happen | `happened` on an action: no condition means not verified («не проверено») |
+| The stand started the bot with other settings than the real installer | `differs`: `cover` prints the list of differences |
+| A broken product response during preparation counted as not prepared («не подготовлено») | it is failed («упало») |
+| You could not trust red until you read the bot log | next to a failure: the calls and the log lines during the test |
+| The model returned an error, the bot stayed silent, the test failed | `outage`: no answer came and the stand had a failure, so the verdict is stand («стенд»), and the attempt does not count towards the threshold |
+| Three attempts ran one after another, and a run took long | attempts run at once, long tests start first, `--failed` repeats only what did not pass |
+| Starting Hermes, a temporary home and signs in text took a hundred lines of the description | ready-made `startProcess`, `tempHome`, `signs`, `flag`, `ctx.still` |
 
-Ещё шесть ложных результатов дал сам стенд, и язык их предотвратить не может. Это стоит проверять первым делом:
+The stand itself gave six more false results, and the language cannot prevent them. Check these first:
 
-- картинка 64x64: модель среди длинного текста узнавала цвет в 22 случаях из 32, на 800x600 - в 32 из 32;
-- обрыв связи с моделью выглядел как «ход не закончился». Теперь это итог «стенд»;
-- «человек исправился» изображали 28 одинаковых комплиментов, и бот справедливо записал: «подлизывается». Поведение в тесте должно быть похоже на живое;
-- два прогона с одним токеном бота: новый Hermes завершал прежний. Всё, чем владеет прогон, должно быть у него своё;
-- тест запрещал упоминать число, которое в ответе по делу;
-- две попытки одного теста спорили за одну очередь: бот изучает чаты по одному, а тест нарочно делает изучение долгим. Запас ожидания должен учитывать соседей.
+- a 64x64 picture: in long text, the model recognised the colour in 22 cases of 32; at 800x600, in 32 of 32;
+- a lost connection to the model looked like "the turn did not finish". Now it is the verdict stand («стенд»);
+- "the person changed for the better" was shown by 28 identical compliments, and the bot fairly wrote down: "sucking up". Behaviour in a test must look like real behaviour;
+- two runs with one bot token: the new Hermes shut down the old one. Everything a run owns must be its own;
+- a test forbade a number that belongs in the answer;
+- two attempts of one test fought over one queue: the bot studies chats one by one, and the test makes studying slow on purpose. The wait margin must take the neighbours into account.
